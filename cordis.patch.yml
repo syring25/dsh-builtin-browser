@@ -1,0 +1,4 @@
+- insert:
+    - id: "@dsh-local/view-e7d591d1-05d7-40bf-84b4-7b0fa3db4200:builtin-browser"
+      name: "@dsh-local/view-e7d591d1-05d7-40bf-84b4-7b0fa3db4200"
+      config: {}
