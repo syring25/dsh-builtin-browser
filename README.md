@@ -4,21 +4,11 @@ A right-sidebar browser panel for the current Session, backed by one real
 headless Chromium page that the user and the agent share. It starts on demand:
 new Sessions do not open the panel or start Chromium.
 
-## Installation
-
-This repository is a DeepSeek Harness (DSH) plugin bundle. It requires DSH
-`^0.3.0-rc.2` and a local Chromium executable on the Host.
-
-Clone or download the repository, then install its directory as a plugin
-bundle with `plugin_manager` (`action: install_bundle`, `target`: the absolute
-repository directory), or use **Plugins → Add plugin** in DSH and select the
-directory. The plugin registers its browser tab and agent tools for every
-Session in the profile.
-
 ## Panel
 
 - Enter any `http(s)` URL in the address bar and press **Go** (or Enter) to open it.
 - Choose an HTML file from the current workspace in the **Workspace HTML file** selector to preview it, with its relative CSS, JavaScript, images, and other assets served from the workspace.
+- While a selected file is loading (large HTML files can take a few seconds), the selector keeps showing that file and the panel shows a loading state instead of silently falling back to the previous selection.
 - Open the panel yourself from the right-sidebar **Built-in browser** guide entry. The agent can still reveal and focus it automatically when it opens a page with `builtin_browser_open`.
 - The panel shows live screencast frames of the shared page. Click the picture to click at that point in the page, use the mouse wheel to scroll, and type directly (including paste and IME composition) while the picture has focus.
 - **Back**, **Forward**, and **Refresh** control the shared page. The right-sidebar refresh shortcut also reloads it.
@@ -60,6 +50,7 @@ notice. If no live agent exists for the Session, the notice is skipped.
 ## Cleanup
 
 - Closing (agent tool, panel End, closing the panel tab, or archiving the Session) stops Chromium, removes its temporary profile directory, clears the screencast frame cache, preview token, and reload timer, and closes the workspace watcher once no open Session uses that workspace.
+- Page lifecycle operations (open, close, and history actions) are serialized per Session: a close issued during a slow open waits for that open, and a new selection is opened after the close, so the final page state matches the order of user actions. A failed open restores the previous page state and reports the error to the panel.
 - Screenshot images are saved through the Host's shared attachment service and remain there under DSH's own management. Closing the browser, archiving the Session, or unloading the plugin does not delete screenshot attachments, so screenshots already referenced by Session history stay readable.
 - Session archive/disposal fallback listeners cover `workspace/session-archived`, `workspace/session-stop`, and `session/disposed`. `agent/disposed` is deliberately not used so an agent reload does not close a browser that is still in use.
 - The 10-minute idle timer only stops Chromium; the page target remains until an explicit close or archive. Reopening the panel re-launches Chromium for the saved target.

@@ -963,6 +963,19 @@ export function apply(ctx, config = {}) {
   const sessionMeta = new Map()
   const panelStatus = new Map()
   const noticePending = new Map()
+  const sessionOperations = new Map()
+
+  /** Run one page-lifecycle operation per Session in submission order. */
+  function runSessionOperation(sessionId, task) {
+    const previous = sessionOperations.get(sessionId) ?? Promise.resolve()
+    const result = previous.then(task)
+    const tail = result.then(() => {}, () => {})
+    sessionOperations.set(sessionId, tail)
+    tail.then(() => {
+      if (sessionOperations.get(sessionId) === tail) sessionOperations.delete(sessionId)
+    })
+    return result
+  }
 
   function metaOf(sessionId) {
     let meta = sessionMeta.get(sessionId)
@@ -1311,7 +1324,24 @@ export function apply(ctx, config = {}) {
     // becomes sequence 1 so the panel shows a clean loading state.
     live.frame = null
     live.frameSeq = 0
-    const result = await live.goto(targetUrl, signal)
+    let result
+    try {
+      result = await live.goto(targetUrl, signal)
+    } catch (error) {
+      // Do not leave a failed open looking like an open page. Restore the
+      // previous page when there was one, then let the caller report the error.
+      if (sessions.get(sessionId) === next) {
+        if (next.previewToken) previewTokens.delete(next.previewToken)
+        if (previous !== undefined) {
+          sessions.set(sessionId, previous)
+          if (previous.previewToken) previewTokens.set(previous.previewToken, sessionId)
+        } else {
+          sessions.delete(sessionId)
+        }
+        releaseUnusedWatchers()
+      }
+      throw error
+    }
     next.currentUrl = live.currentUrl || targetUrl
     next.title = live.title || ''
     live.touch()
@@ -1423,24 +1453,30 @@ export function apply(ctx, config = {}) {
         return { ok: true, value: { panelOpen: panelOpenOf(sessionId) } }
       }
       if (endpoint === 'open') {
-        const opened = await openSessionPage(sessionId, input, signal, false)
-        scheduleUserNotice(sessionId, 'user-open', targetOf(opened.state))
-        return { ok: true, value: await stateView(sessionId, opened.state) }
+        return await runSessionOperation(sessionId, async () => {
+          const opened = await openSessionPage(sessionId, input, signal, false)
+          scheduleUserNotice(sessionId, 'user-open', targetOf(opened.state))
+          return { ok: true, value: await stateView(sessionId, opened.state) }
+        })
       }
       if (endpoint === 'close') {
-        const stateBefore = sessions.get(sessionId)
-        const targetBefore = stateBefore === undefined ? '' : targetOf(stateBefore)
-        const hadPendingNotice = noticePending.has(sessionId)
-        const closed = await closeSessionPage(sessionId)
-        if (closed.closed || targetBefore.length > 0 || hadPendingNotice) {
-          scheduleUserNotice(sessionId, 'user-close', targetBefore)
-        }
-        return { ok: true, value: await stateView(sessionId, sessions.get(sessionId)) }
+        return await runSessionOperation(sessionId, async () => {
+          const stateBefore = sessions.get(sessionId)
+          const targetBefore = stateBefore === undefined ? '' : targetOf(stateBefore)
+          const hadPendingNotice = noticePending.has(sessionId)
+          const closed = await closeSessionPage(sessionId)
+          if (closed.closed || targetBefore.length > 0 || hadPendingNotice) {
+            scheduleUserNotice(sessionId, 'user-close', targetBefore)
+          }
+          return { ok: true, value: await stateView(sessionId, sessions.get(sessionId)) }
+        })
       }
       if (endpoint === 'history') {
-        const action = String(input.action ?? '')
-        await historyAction(sessionId, action, signal)
-        return { ok: true, value: await stateView(sessionId, sessions.get(sessionId)) }
+        return await runSessionOperation(sessionId, async () => {
+          const action = String(input.action ?? '')
+          await historyAction(sessionId, action, signal)
+          return { ok: true, value: await stateView(sessionId, sessions.get(sessionId)) }
+        })
       }
       if (endpoint === 'frame') {
         const state = sessions.get(sessionId)
@@ -1504,7 +1540,7 @@ export function apply(ctx, config = {}) {
         const off = ctx.on(event, (payload) => {
           const sessionId = sessionIdFromEvent(payload)
           if (sessionId === undefined) return undefined
-          return closeSessionPage(sessionId).catch((error) => {
+          return runSessionOperation(sessionId, () => closeSessionPage(sessionId)).catch((error) => {
             try { ctx.logger?.warn?.(`builtin-browser cleanup after ${event} failed`, error) } catch { /* best-effort */ }
           })
         })
@@ -1623,14 +1659,16 @@ export function apply(ctx, config = {}) {
       const hasFile = typeof args.filePath === 'string' && args.filePath.trim().length > 0
       if (hasUrl === hasFile) throw new Error('Provide exactly one of "url" or "filePath".')
       const input = hasUrl ? { mode: 'url', url: args.url } : { mode: 'file', filePath: args.filePath }
-      const opened = await openSessionPage(sessionId, input, exec?.signal, true)
-      return {
-        mode: opened.state.mode,
-        target: targetOf(opened.state),
-        currentUrl: opened.live.currentUrl || opened.state.currentUrl || '',
-        title: opened.live.title || '',
-        loaded: opened.loaded,
-      }
+      return await runSessionOperation(sessionId, async () => {
+        const opened = await openSessionPage(sessionId, input, exec?.signal, true)
+        return {
+          mode: opened.state.mode,
+          target: targetOf(opened.state),
+          currentUrl: opened.live.currentUrl || opened.state.currentUrl || '',
+          title: opened.live.title || '',
+          loaded: opened.loaded,
+        }
+      })
     },
   })
 
@@ -1661,14 +1699,16 @@ export function apply(ctx, config = {}) {
     },
     async execute(args, exec) {
       const sessionId = sessionIdOf(exec, 'builtin_browser_history')
-      const result = await historyAction(sessionId, args.action, exec?.signal)
-      const live = livePages.get(sessionId)
-      return {
-        action: args.action,
-        currentUrl: live?.currentUrl || '',
-        title: live?.title || '',
-        loaded: result?.loaded !== false,
-      }
+      return await runSessionOperation(sessionId, async () => {
+        const result = await historyAction(sessionId, args.action, exec?.signal)
+        const live = livePages.get(sessionId)
+        return {
+          action: args.action,
+          currentUrl: live?.currentUrl || '',
+          title: live?.title || '',
+          loaded: result?.loaded !== false,
+        }
+      })
     },
   })
 
@@ -1693,13 +1733,15 @@ export function apply(ctx, config = {}) {
     },
     async execute(_args, exec) {
       const sessionId = sessionIdOf(exec, 'builtin_browser_close')
-      const result = await closeSessionPage(sessionId)
-      return {
-        closed: result.closed,
-        message: result.closed
-          ? 'Closed this Session\'s built-in browser and cleared its page state.'
-          : 'The built-in browser for this Session is already closed.',
-      }
+      return await runSessionOperation(sessionId, async () => {
+        const result = await closeSessionPage(sessionId)
+        return {
+          closed: result.closed,
+          message: result.closed
+            ? 'Closed this Session\'s built-in browser and cleared its page state.'
+            : 'The built-in browser for this Session is already closed.',
+        }
+      })
     },
   })
 
@@ -2254,8 +2296,8 @@ export function apply(ctx, config = {}) {
   // ── Teardown ──────────────────────────────────────────────────────────────
 
   ctx.effect(() => () => {
-    const ids = new Set([...sessions.keys(), ...livePages.keys()])
-    const pendingCleanup = Array.from(ids, sessionId => closeSessionPage(sessionId).catch(() => {}))
+    const ids = new Set([...sessions.keys(), ...livePages.keys(), ...sessionOperations.keys()])
+    const pendingCleanup = Array.from(ids, sessionId => runSessionOperation(sessionId, () => closeSessionPage(sessionId)).catch(() => {}))
     for (const pending of noticePending.values()) {
       if (pending.timer !== null) clearTimeout(pending.timer)
     }
@@ -2272,6 +2314,7 @@ export function apply(ctx, config = {}) {
       previewTokens.clear()
       sessionMeta.clear()
       panelStatus.clear()
+      sessionOperations.clear()
     })
   }, 'builtin-browser: host resources')
 }

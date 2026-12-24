@@ -614,6 +614,7 @@ window.__ModuleLoader__.load({
       const [canGoBack, setCanGoBack] = useState(false)
       const [canGoForward, setCanGoForward] = useState(false)
       const [currentUrl, setCurrentUrl] = useState('')
+      const [pendingTarget, setPendingTarget] = useState(null)
       const targetRef = useRef(null)
       const frameRef = useRef(null)
       const frameSeqRef = useRef(0)
@@ -646,6 +647,7 @@ window.__ModuleLoader__.load({
         setCanGoBack(false)
         setCanGoForward(false)
         setCurrentUrl('')
+        setPendingTarget(null)
         try { localStorage.removeItem(STORAGE_PREFIX + sessionId) } catch { /* storage unavailable */ }
       }, [sessionId])
 
@@ -687,6 +689,7 @@ window.__ModuleLoader__.load({
       const openTarget = useCallback(async (next) => {
         const seq = ++requestSeqRef.current
         pendingOpenRef.current += 1
+        setPendingTarget(next)
         setError('')
         try {
           const result = await requestRef.current('open', next, abortRef.current ? abortRef.current.signal : undefined)
@@ -700,6 +703,7 @@ window.__ModuleLoader__.load({
           if (aliveRef.current && seq === requestSeqRef.current) setError(tRef.current('error.host'))
         } finally {
           pendingOpenRef.current = Math.max(0, pendingOpenRef.current - 1)
+          if (seq === requestSeqRef.current) setPendingTarget(null)
         }
       }, [applyServerState])
 
@@ -722,6 +726,7 @@ window.__ModuleLoader__.load({
       const closePage = useCallback(async () => {
         const seq = ++requestSeqRef.current
         pendingOpenRef.current += 1
+        setPendingTarget(null)
         setError('')
         try {
           const result = await requestRef.current('close', {}, abortRef.current ? abortRef.current.signal : undefined)
@@ -1071,11 +1076,14 @@ window.__ModuleLoader__.load({
 
       const t = props.t
       const fileValue = target && target.mode === 'file' ? target.filePath : ''
+      const opening = pendingTarget !== null
+      const pendingFile = pendingTarget && pendingTarget.mode === 'file' ? pendingTarget.filePath : ''
+      const shownFileValue = pendingFile || fileValue
       const items = files.items
-      const fileOptions = fileValue && !items.includes(fileValue) ? [fileValue, ...items] : items
+      const fileOptions = shownFileValue && !items.includes(shownFileValue) ? [shownFileValue, ...items] : items
       const placeholder = !files.loaded
         ? t(files.loading ? 'file.loading' : 'file.placeholder')
-        : items.length === 0 && !fileValue
+        : items.length === 0 && !shownFileValue
           ? t('file.none')
           : t('file.placeholder')
 
@@ -1239,7 +1247,7 @@ window.__ModuleLoader__.load({
             className: 'dsh-bb-select',
             'aria-label': t('file.select'),
             title: t('file.select'),
-            value: fileValue,
+            value: shownFileValue,
             onFocus: loadFiles,
             onMouseDown: loadFiles,
             onChange: onPickFile,
@@ -1319,8 +1327,8 @@ window.__ModuleLoader__.load({
                 onCompositionEnd,
                 onPaste,
               }),
-              loading && frame ? h('div', { className: 'dsh-bb-loading' }, t('loading')) : null)
-            : h('div', { className: 'dsh-bb-empty' }, t('empty'))))
+              (loading || opening) && frame ? h('div', { className: 'dsh-bb-loading' }, t('loading')) : null)
+            : h('div', { className: 'dsh-bb-empty' }, opening ? t('loading') : t('empty'))))
     }
 
     return {
