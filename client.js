@@ -22,6 +22,19 @@ window.__ModuleLoader__.load({
     const STORAGE_PREFIX = 'dsh.builtin-browser.v1.'
     const POLL_MS = 900
     const FRAME_POLL_MS = 250
+    const MANAGER_ID = 'builtin-browser-manager'
+    const MANAGER_POLL_MS = 2000
+
+    /** Translate DOM mouse events into the CDP-facing drag payload. */
+    function mouseButtonName(button) {
+      return button === 1 ? 'middle' : button === 2 ? 'right' : 'left'
+    }
+    function mouseButtonMask(button) {
+      return button === 'left' ? 1 : button === 'right' ? 2 : 4
+    }
+    function mouseModifiers(event) {
+      return (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0)
+    }
 
     const zh = {
       'type.label': '内置浏览器',
@@ -40,11 +53,11 @@ window.__ModuleLoader__.load({
       'empty': '在地址栏输入网址，或从工作区选择 HTML 文件进行预览。',
       'frame.title': '内置浏览器页面',
       'loading': '加载中…',
-      'live.hint': '点击画面操作 · 滚轮滚动 · 可直接输入或粘贴',
+      'live.hint': '点击画面操作 · 按住拖动/选文字 · 滚轮滚动 · 可直接输入或粘贴',
       'popout.live': '弹出实时画面',
       'popout.title': '内置浏览器 · 实时画面',
       'popout.disabled': '先打开一个页面才能弹出实时画面',
-      'popout.hint': '点击画面操作 · 滚轮滚动 · 可直接输入或粘贴 · 此标签页只是实时投屏',
+      'popout.hint': '点击画面操作 · 按住拖动/选文字 · 滚轮滚动 · 可直接输入或粘贴 · 此标签页只是实时投屏',
       'popout.liveStatus': '实时同步中',
       'popout.waiting': '等待画面…',
       'popout.disconnected': '连接断开，请保持 DSH 页面打开',
@@ -59,6 +72,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': '请输入有效的 http:// 或 https:// 网址。',
       'error.host': '无法连接页面状态服务。',
       'error.openFailed': '无法打开此页面。',
+      'manager.navLabel': '浏览器管理',
+      'manager.title': '浏览器管理',
+      'manager.count': '运行中 {running} · 全部 {total}',
+      'manager.refresh': '刷新',
+      'manager.refreshing': '刷新中…',
+      'manager.loading': '加载中…',
+      'manager.empty': '还没有浏览器页面。在会话右侧栏打开“内置浏览器”后，会显示在这里。',
+      'manager.error': '无法加载浏览器列表。',
+      'manager.retry': '重试',
+      'manager.openSession': '打开会话',
+      'manager.openFailed': '无法打开该会话。',
+      'manager.session': '会话 {name}',
+      'manager.close': '关闭',
+      'manager.closing': '关闭中…',
+      'manager.closeAll': '关闭全部运行中',
+      'manager.closeAllConfirm': '关闭全部运行中的浏览器（{running} 个）？',
+      'manager.closeAllConfirmAction': '全部关闭',
+      'manager.closeAllCancel': '取消',
+      'manager.closeAllProgress': '关闭中 {done}/{total}…',
+      'manager.closeFailed': '关闭失败：{message}',
+      'manager.closeFailedGeneric': '无法关闭此浏览器。',
+      'manager.closeAllFailed': '有 {count} 个浏览器关闭失败：{details}',
+      'manager.unknownPage': '未命名页面',
+      'manager.status.running': 'Chromium 运行中',
+      'manager.status.retained': '已停止但页面保留',
+      'manager.status.stopped': '已停止',
+      'manager.agent.running': 'Agent 运行中',
+      'manager.agent.idle': 'Agent 空闲',
+      'manager.panel.open': '侧栏面板打开',
+      'manager.panel.closed': '侧栏面板已关闭',
+      'manager.lastActive': '最后活动 {time}',
+      'manager.workspace': '工作区 {name}',
     }
     const en = {
       'type.label': 'Built-in browser',
@@ -77,11 +122,11 @@ window.__ModuleLoader__.load({
       'empty': 'Enter a URL in the address bar or choose an HTML file from the workspace to preview it.',
       'frame.title': 'Built-in browser page',
       'loading': 'Loading…',
-      'live.hint': 'Click the page to interact · scroll with the wheel · type or paste',
+      'live.hint': 'Click the page to interact · press and drag to select text or move controls · scroll with the wheel · type or paste',
       'popout.live': 'Pop out live view',
       'popout.title': 'Built-in browser · Live view',
       'popout.disabled': 'Open a page before popping out the live view',
-      'popout.hint': 'Click the page to interact · scroll with the wheel · type or paste · This tab is a live mirror',
+      'popout.hint': 'Click the page to interact · press and drag to select text or move controls · scroll with the wheel · type or paste · This tab is a live mirror',
       'popout.liveStatus': 'Live',
       'popout.waiting': 'Waiting for the live view…',
       'popout.disconnected': 'Connection lost; keep the DSH page open',
@@ -96,6 +141,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': 'Enter a valid http:// or https:// URL.',
       'error.host': 'Could not reach the Host page state service.',
       'error.openFailed': 'Could not open this page.',
+      'manager.navLabel': 'Browser manager',
+      'manager.title': 'Browser manager',
+      'manager.count': 'Running {running} · Total {total}',
+      'manager.refresh': 'Refresh',
+      'manager.refreshing': 'Refreshing…',
+      'manager.loading': 'Loading…',
+      'manager.empty': 'No browser pages yet. Open the Built-in browser from a Session’s right sidebar and it will appear here.',
+      'manager.error': 'Could not load the browser list.',
+      'manager.retry': 'Retry',
+      'manager.openSession': 'Open session',
+      'manager.openFailed': 'Could not open that Session.',
+      'manager.session': 'Session {name}',
+      'manager.close': 'Close',
+      'manager.closing': 'Closing…',
+      'manager.closeAll': 'Close all running',
+      'manager.closeAllConfirm': 'Close all running browsers ({running})?',
+      'manager.closeAllConfirmAction': 'Close all',
+      'manager.closeAllCancel': 'Cancel',
+      'manager.closeAllProgress': 'Closing {done}/{total}…',
+      'manager.closeFailed': 'Could not close: {message}',
+      'manager.closeFailedGeneric': 'Could not close this browser.',
+      'manager.closeAllFailed': 'Failed to close {count} browser(s): {details}',
+      'manager.unknownPage': 'Untitled page',
+      'manager.status.running': 'Chromium running',
+      'manager.status.retained': 'Stopped, page retained',
+      'manager.status.stopped': 'Stopped',
+      'manager.agent.running': 'Agent running',
+      'manager.agent.idle': 'Agent idle',
+      'manager.panel.open': 'Sidebar panel open',
+      'manager.panel.closed': 'Sidebar panel closed',
+      'manager.lastActive': 'Last active {time}',
+      'manager.workspace': 'Workspace {name}',
     }
     const ja = {
       'type.label': '内蔵ブラウザ',
@@ -114,11 +191,11 @@ window.__ModuleLoader__.load({
       'empty': 'アドレスバーに URL を入力するか、ワークスペースから HTML ファイルを選んでプレビューします。',
       'frame.title': '内蔵ブラウザのページ',
       'loading': '読み込み中…',
-      'live.hint': 'クリックで操作 · ホイールでスクロール · 入力・貼り付け可',
+      'live.hint': 'クリックで操作 · 押したままドラッグで選択・移動 · ホイールでスクロール · 入力・貼り付け可',
       'popout.live': 'ライブ表示をポップアウト',
       'popout.title': '内蔵ブラウザ · ライブ表示',
       'popout.disabled': 'ページを開くとライブ表示をポップアウトできます',
-      'popout.hint': 'クリックで操作 · ホイールでスクロール · 入力・貼り付け可 · このタブはライブミラーです',
+      'popout.hint': 'クリックで操作 · 押したままドラッグで選択・移動 · ホイールでスクロール · 入力・貼り付け可 · このタブはライブミラーです',
       'popout.liveStatus': 'ライブ同期中',
       'popout.waiting': '表示を待機中…',
       'popout.disconnected': '接続が切れました。DSH ページを開いたままにしてください',
@@ -133,6 +210,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': '有効な http:// または https:// の URL を入力してください。',
       'error.host': 'ホストのページ状態サービスに接続できません。',
       'error.openFailed': 'このページを開けませんでした。',
+      'manager.navLabel': 'ブラウザ管理',
+      'manager.title': 'ブラウザ管理',
+      'manager.count': '実行中 {running} · 合計 {total}',
+      'manager.refresh': '更新',
+      'manager.refreshing': '更新中…',
+      'manager.loading': '読み込み中…',
+      'manager.empty': 'ブラウザのページはまだありません。セッションの右サイドバーで「内蔵ブラウザ」を開くと、ここに表示されます。',
+      'manager.error': 'ブラウザ一覧を読み込めませんでした。',
+      'manager.retry': '再試行',
+      'manager.openSession': 'セッションを開く',
+      'manager.openFailed': 'このセッションを開けませんでした。',
+      'manager.session': 'セッション {name}',
+      'manager.close': '閉じる',
+      'manager.closing': '閉じています…',
+      'manager.closeAll': '実行中をすべて閉じる',
+      'manager.closeAllConfirm': '実行中のブラウザ（{running} 件）をすべて閉じますか？',
+      'manager.closeAllConfirmAction': 'すべて閉じる',
+      'manager.closeAllCancel': 'キャンセル',
+      'manager.closeAllProgress': '閉じています {done}/{total}…',
+      'manager.closeFailed': '閉じられませんでした: {message}',
+      'manager.closeFailedGeneric': 'このブラウザを閉じられませんでした。',
+      'manager.closeAllFailed': '{count} 件のブラウザを閉じられませんでした: {details}',
+      'manager.unknownPage': '無題のページ',
+      'manager.status.running': 'Chromium 実行中',
+      'manager.status.retained': '停止済み（ページ保持）',
+      'manager.status.stopped': '停止済み',
+      'manager.agent.running': 'Agent 実行中',
+      'manager.agent.idle': 'Agent 待機中',
+      'manager.panel.open': 'サイドバーパネル表示中',
+      'manager.panel.closed': 'サイドバーパネル非表示',
+      'manager.lastActive': '最終アクティビティ {time}',
+      'manager.workspace': 'ワークスペース {name}',
     }
     const es = {
       'type.label': 'Navegador integrado',
@@ -151,11 +260,11 @@ window.__ModuleLoader__.load({
       'empty': 'Introduce una URL en la barra de direcciones o elige un archivo HTML del espacio de trabajo para previsualizarlo.',
       'frame.title': 'Página del navegador integrado',
       'loading': 'Cargando…',
-      'live.hint': 'Haz clic para interactuar · rueda para desplazar · escribe o pega',
+      'live.hint': 'Haz clic para interactuar · mantén pulsado y arrastra para seleccionar o mover · rueda para desplazar · escribe o pega',
       'popout.live': 'Mostrar vista en vivo aparte',
       'popout.title': 'Navegador integrado · Vista en vivo',
       'popout.disabled': 'Abre una página para mostrar su vista en vivo',
-      'popout.hint': 'Haz clic para interactuar · rueda para desplazar · escribe o pega · Esta pestaña es un espejo en vivo',
+      'popout.hint': 'Haz clic para interactuar · mantén pulsado y arrastra para seleccionar o mover · rueda para desplazar · escribe o pega · Esta pestaña es un espejo en vivo',
       'popout.liveStatus': 'En vivo',
       'popout.waiting': 'Esperando la vista en vivo…',
       'popout.disconnected': 'Se perdió la conexión; mantén la página de DSH abierta',
@@ -170,6 +279,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': 'Introduce una URL válida http:// o https://.',
       'error.host': 'No se pudo conectar con el servicio de estado de página del Host.',
       'error.openFailed': 'No se pudo abrir esta página.',
+      'manager.navLabel': 'Gestor de navegador',
+      'manager.title': 'Gestor de navegador',
+      'manager.count': 'En ejecución {running} · Total {total}',
+      'manager.refresh': 'Actualizar',
+      'manager.refreshing': 'Actualizando…',
+      'manager.loading': 'Cargando…',
+      'manager.empty': 'Aún no hay páginas del navegador. Abre el Navegador integrado en la barra lateral derecha de una sesión y aparecerá aquí.',
+      'manager.error': 'No se pudo cargar la lista de navegadores.',
+      'manager.retry': 'Reintentar',
+      'manager.openSession': 'Abrir sesión',
+      'manager.openFailed': 'No se pudo abrir esa sesión.',
+      'manager.session': 'Sesión {name}',
+      'manager.close': 'Cerrar',
+      'manager.closing': 'Cerrando…',
+      'manager.closeAll': 'Cerrar todos los activos',
+      'manager.closeAllConfirm': '¿Cerrar todos los navegadores en ejecución ({running})?',
+      'manager.closeAllConfirmAction': 'Cerrar todos',
+      'manager.closeAllCancel': 'Cancelar',
+      'manager.closeAllProgress': 'Cerrando {done}/{total}…',
+      'manager.closeFailed': 'No se pudo cerrar: {message}',
+      'manager.closeFailedGeneric': 'No se pudo cerrar este navegador.',
+      'manager.closeAllFailed': 'No se pudieron cerrar {count} navegador(es): {details}',
+      'manager.unknownPage': 'Página sin título',
+      'manager.status.running': 'Chromium en ejecución',
+      'manager.status.retained': 'Detenido, página retenida',
+      'manager.status.stopped': 'Detenido',
+      'manager.agent.running': 'Agent en ejecución',
+      'manager.agent.idle': 'Agent inactivo',
+      'manager.panel.open': 'Panel lateral abierto',
+      'manager.panel.closed': 'Panel lateral cerrado',
+      'manager.lastActive': 'Última actividad {time}',
+      'manager.workspace': 'Espacio de trabajo {name}',
     }
     const fr = {
       'type.label': 'Navigateur intégré',
@@ -188,11 +329,11 @@ window.__ModuleLoader__.load({
       'empty': 'Saisissez une URL dans la barre d\'adresse ou choisissez un fichier HTML de l\'espace de travail à prévisualiser.',
       'frame.title': 'Page du navigateur intégré',
       'loading': 'Chargement…',
-      'live.hint': 'Cliquez pour interagir · molette pour défiler · saisissez ou collez',
+      'live.hint': 'Cliquez pour interagir · maintenez le bouton et glissez pour sélectionner ou déplacer · molette pour défiler · saisissez ou collez',
       'popout.live': 'Afficher la vue en direct à part',
       'popout.title': 'Navigateur intégré · Vue en direct',
       'popout.disabled': 'Ouvrez une page pour afficher sa vue en direct',
-      'popout.hint': 'Cliquez pour agir · molette pour défiler · saisissez ou collez · Cet onglet est un miroir en direct',
+      'popout.hint': 'Cliquez pour agir · maintenez le bouton et glissez pour sélectionner ou déplacer · molette pour défiler · saisissez ou collez · Cet onglet est un miroir en direct',
       'popout.liveStatus': 'En direct',
       'popout.waiting': 'En attente de la vue en direct…',
       'popout.disconnected': 'Connexion perdue ; gardez la page DSH ouverte',
@@ -207,6 +348,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': 'Saisissez une URL http:// ou https:// valide.',
       'error.host': 'Impossible de joindre le service d\'état de page du Host.',
       'error.openFailed': 'Impossible d\'ouvrir cette page.',
+      'manager.navLabel': 'Gestionnaire de navigateur',
+      'manager.title': 'Gestionnaire de navigateur',
+      'manager.count': 'En cours {running} · Total {total}',
+      'manager.refresh': 'Actualiser',
+      'manager.refreshing': 'Actualisation…',
+      'manager.loading': 'Chargement…',
+      'manager.empty': 'Aucune page de navigateur pour le moment. Ouvrez le Navigateur intégré dans la barre latérale droite d’une session pour la voir apparaître ici.',
+      'manager.error': 'Impossible de charger la liste des navigateurs.',
+      'manager.retry': 'Réessayer',
+      'manager.openSession': 'Ouvrir la session',
+      'manager.openFailed': 'Impossible d’ouvrir cette session.',
+      'manager.session': 'Session {name}',
+      'manager.close': 'Fermer',
+      'manager.closing': 'Fermeture…',
+      'manager.closeAll': 'Fermer tous les navigateurs en cours',
+      'manager.closeAllConfirm': 'Fermer les {running} navigateur(s) en cours ?',
+      'manager.closeAllConfirmAction': 'Tout fermer',
+      'manager.closeAllCancel': 'Annuler',
+      'manager.closeAllProgress': 'Fermeture {done}/{total}…',
+      'manager.closeFailed': 'Impossible de fermer : {message}',
+      'manager.closeFailedGeneric': 'Impossible de fermer ce navigateur.',
+      'manager.closeAllFailed': 'Impossible de fermer {count} navigateur(s) : {details}',
+      'manager.unknownPage': 'Page sans titre',
+      'manager.status.running': 'Chromium en cours',
+      'manager.status.retained': 'Arrêté, page conservée',
+      'manager.status.stopped': 'Arrêté',
+      'manager.agent.running': 'Agent en cours',
+      'manager.agent.idle': 'Agent inactif',
+      'manager.panel.open': 'Panneau latéral ouvert',
+      'manager.panel.closed': 'Panneau latéral fermé',
+      'manager.lastActive': 'Dernière activité {time}',
+      'manager.workspace': 'Espace de travail {name}',
     }
     const de = {
       'type.label': 'Integrierter Browser',
@@ -225,11 +398,11 @@ window.__ModuleLoader__.load({
       'empty': 'Gib eine URL in die Adressleiste ein oder wähle eine HTML-Datei aus dem Arbeitsbereich zur Vorschau.',
       'frame.title': 'Seite des integrierten Browsers',
       'loading': 'Lädt…',
-      'live.hint': 'Klicken zum Bedienen · Rad zum Scrollen · tippen oder einfügen',
+      'live.hint': 'Klicken zum Bedienen · gedrückt halten und ziehen zum Auswählen oder Verschieben · Rad zum Scrollen · tippen oder einfügen',
       'popout.live': 'Live-Ansicht herauslösen',
       'popout.title': 'Integrierter Browser · Live-Ansicht',
       'popout.disabled': 'Öffne eine Seite, um die Live-Ansicht herauszulösen',
-      'popout.hint': 'Klicken zum Bedienen · Rad zum Scrollen · tippen oder einfügen · Dieser Tab ist eine Live-Spiegelung',
+      'popout.hint': 'Klicken zum Bedienen · gedrückt halten und ziehen zum Auswählen oder Verschieben · Rad zum Scrollen · tippen oder einfügen · Dieser Tab ist eine Live-Spiegelung',
       'popout.liveStatus': 'Live',
       'popout.waiting': 'Warte auf die Live-Ansicht…',
       'popout.disconnected': 'Verbindung getrennt; halte die DSH-Seite geöffnet',
@@ -244,6 +417,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': 'Gib eine gültige http://- oder https://-URL ein.',
       'error.host': 'Der Seitenstatus-Dienst des Hosts ist nicht erreichbar.',
       'error.openFailed': 'Diese Seite konnte nicht geöffnet werden.',
+      'manager.navLabel': 'Browserverwaltung',
+      'manager.title': 'Browserverwaltung',
+      'manager.count': 'Laufend {running} · Gesamt {total}',
+      'manager.refresh': 'Aktualisieren',
+      'manager.refreshing': 'Wird aktualisiert…',
+      'manager.loading': 'Wird geladen…',
+      'manager.empty': 'Noch keine Browserseiten. Öffne den Integrierten Browser in der rechten Seitenleiste einer Sitzung; er erscheint dann hier.',
+      'manager.error': 'Die Browserliste konnte nicht geladen werden.',
+      'manager.retry': 'Erneut versuchen',
+      'manager.openSession': 'Sitzung öffnen',
+      'manager.openFailed': 'Diese Sitzung konnte nicht geöffnet werden.',
+      'manager.session': 'Sitzung {name}',
+      'manager.close': 'Schließen',
+      'manager.closing': 'Wird geschlossen…',
+      'manager.closeAll': 'Alle laufenden schließen',
+      'manager.closeAllConfirm': 'Alle laufenden Browser ({running}) schließen?',
+      'manager.closeAllConfirmAction': 'Alle schließen',
+      'manager.closeAllCancel': 'Abbrechen',
+      'manager.closeAllProgress': 'Schließen {done}/{total}…',
+      'manager.closeFailed': 'Konnte nicht geschlossen werden: {message}',
+      'manager.closeFailedGeneric': 'Dieser Browser konnte nicht geschlossen werden.',
+      'manager.closeAllFailed': '{count} Browser konnten nicht geschlossen werden: {details}',
+      'manager.unknownPage': 'Unbenannte Seite',
+      'manager.status.running': 'Chromium läuft',
+      'manager.status.retained': 'Gestoppt, Seite beibehalten',
+      'manager.status.stopped': 'Gestoppt',
+      'manager.agent.running': 'Agent läuft',
+      'manager.agent.idle': 'Agent im Leerlauf',
+      'manager.panel.open': 'Seitenleistenpanel geöffnet',
+      'manager.panel.closed': 'Seitenleistenpanel geschlossen',
+      'manager.lastActive': 'Zuletzt aktiv {time}',
+      'manager.workspace': 'Arbeitsbereich {name}',
     }
     const ru = {
       'type.label': 'Встроенный браузер',
@@ -262,11 +467,11 @@ window.__ModuleLoader__.load({
       'empty': 'Введите URL в адресной строке или выберите HTML-файл из рабочей области для предпросмотра.',
       'frame.title': 'Страница встроенного браузера',
       'loading': 'Загрузка…',
-      'live.hint': 'Клик — действие · колесо — прокрутка · ввод или вставка',
+      'live.hint': 'Клик — действие · удерживайте и перетаскивайте для выделения или перемещения · колесо — прокрутка · ввод или вставка',
       'popout.live': 'Открыть живую трансляцию',
       'popout.title': 'Встроенный браузер · Живая трансляция',
       'popout.disabled': 'Откройте страницу, чтобы открыть живую трансляцию',
-      'popout.hint': 'Клик — действие · колесо — прокрутка · ввод или вставка · Эта вкладка — живое зеркало',
+      'popout.hint': 'Клик — действие · удерживайте и перетаскивайте для выделения или перемещения · колесо — прокрутка · ввод или вставка · Эта вкладка — живое зеркало',
       'popout.liveStatus': 'В эфире',
       'popout.waiting': 'Ожидание живого изображения…',
       'popout.disconnected': 'Связь потеряна; держите страницу DSH открытой',
@@ -281,6 +486,38 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': 'Введите корректный URL http:// или https://.',
       'error.host': 'Не удалось связаться со службой состояния страницы на хосте.',
       'error.openFailed': 'Не удалось открыть эту страницу.',
+      'manager.navLabel': 'Менеджер браузеров',
+      'manager.title': 'Менеджер браузеров',
+      'manager.count': 'Запущено {running} · Всего {total}',
+      'manager.refresh': 'Обновить',
+      'manager.refreshing': 'Обновление…',
+      'manager.loading': 'Загрузка…',
+      'manager.empty': 'Страниц браузера пока нет. Откройте «Встроенный браузер» в правой боковой панели сессии, и они появятся здесь.',
+      'manager.error': 'Не удалось загрузить список браузеров.',
+      'manager.retry': 'Повторить',
+      'manager.openSession': 'Открыть сессию',
+      'manager.openFailed': 'Не удалось открыть эту сессию.',
+      'manager.session': 'Сессия {name}',
+      'manager.close': 'Закрыть',
+      'manager.closing': 'Закрытие…',
+      'manager.closeAll': 'Закрыть все запущенные',
+      'manager.closeAllConfirm': 'Закрыть все запущенные браузеры ({running})?',
+      'manager.closeAllConfirmAction': 'Закрыть все',
+      'manager.closeAllCancel': 'Отмена',
+      'manager.closeAllProgress': 'Закрытие {done}/{total}…',
+      'manager.closeFailed': 'Не удалось закрыть: {message}',
+      'manager.closeFailedGeneric': 'Не удалось закрыть этот браузер.',
+      'manager.closeAllFailed': 'Не удалось закрыть браузеры ({count}): {details}',
+      'manager.unknownPage': 'Страница без названия',
+      'manager.status.running': 'Chromium запущен',
+      'manager.status.retained': 'Остановлен, страница сохранена',
+      'manager.status.stopped': 'Остановлен',
+      'manager.agent.running': 'Агент работает',
+      'manager.agent.idle': 'Агент ожидает',
+      'manager.panel.open': 'Боковая панель открыта',
+      'manager.panel.closed': 'Боковая панель закрыта',
+      'manager.lastActive': 'Последняя активность {time}',
+      'manager.workspace': 'Рабочая область {name}',
     }
     const pt = {
       'type.label': 'Navegador integrado',
@@ -299,11 +536,11 @@ window.__ModuleLoader__.load({
       'empty': 'Digite uma URL na barra de endereço ou escolha um arquivo HTML do espaço de trabalho para visualizar.',
       'frame.title': 'Página do navegador integrado',
       'loading': 'Carregando…',
-      'live.hint': 'Clique para interagir · roda para rolar · digite ou cole',
+      'live.hint': 'Clique para interagir · mantenha pressionado e arraste para selecionar ou mover · roda para rolar · digite ou cole',
       'popout.live': 'Destacar visualização ao vivo',
       'popout.title': 'Navegador integrado · Visualização ao vivo',
       'popout.disabled': 'Abra uma página para destacar a visualização ao vivo',
-      'popout.hint': 'Clique para interagir · roda para rolar · digite ou cole · Esta aba é um espelho ao vivo',
+      'popout.hint': 'Clique para interagir · mantenha pressionado e arraste para selecionar ou mover · roda para rolar · digite ou cole · Esta aba é um espelho ao vivo',
       'popout.liveStatus': 'Ao vivo',
       'popout.waiting': 'Aguardando a visualização ao vivo…',
       'popout.disconnected': 'Conexão perdida; mantenha a página do DSH aberta',
@@ -318,8 +555,50 @@ window.__ModuleLoader__.load({
       'error.invalidUrl': 'Digite uma URL http:// ou https:// válida.',
       'error.host': 'Não foi possível acessar o serviço de estado de página do Host.',
       'error.openFailed': 'Não foi possível abrir esta página.',
+      'manager.navLabel': 'Gerenciador de navegadores',
+      'manager.title': 'Gerenciador de navegadores',
+      'manager.count': 'Em execução {running} · Total {total}',
+      'manager.refresh': 'Atualizar',
+      'manager.refreshing': 'Atualizando…',
+      'manager.loading': 'Carregando…',
+      'manager.empty': 'Ainda não há páginas do navegador. Abra o Navegador integrado na barra lateral direita de uma sessão e ela aparecerá aqui.',
+      'manager.error': 'Não foi possível carregar a lista de navegadores.',
+      'manager.retry': 'Tentar novamente',
+      'manager.openSession': 'Abrir sessão',
+      'manager.openFailed': 'Não foi possível abrir essa sessão.',
+      'manager.session': 'Sessão {name}',
+      'manager.close': 'Fechar',
+      'manager.closing': 'Fechando…',
+      'manager.closeAll': 'Fechar todos em execução',
+      'manager.closeAllConfirm': 'Fechar todos os navegadores em execução ({running})?',
+      'manager.closeAllConfirmAction': 'Fechar todos',
+      'manager.closeAllCancel': 'Cancelar',
+      'manager.closeAllProgress': 'Fechando {done}/{total}…',
+      'manager.closeFailed': 'Não foi possível fechar: {message}',
+      'manager.closeFailedGeneric': 'Não foi possível fechar este navegador.',
+      'manager.closeAllFailed': 'Não foi possível fechar {count} navegador(es): {details}',
+      'manager.unknownPage': 'Página sem título',
+      'manager.status.running': 'Chromium em execução',
+      'manager.status.retained': 'Parado, página mantida',
+      'manager.status.stopped': 'Parado',
+      'manager.agent.running': 'Agent em execução',
+      'manager.agent.idle': 'Agent ocioso',
+      'manager.panel.open': 'Painel lateral aberto',
+      'manager.panel.closed': 'Painel lateral fechado',
+      'manager.lastActive': 'Última atividade {time}',
+      'manager.workspace': 'Espaço de trabalho {name}',
     }
     const dictionaries = { zh, en, ja, es, fr, de, ru, pt }
+
+    function shortSessionId(value) {
+      const text = String(value == null ? '' : value)
+      return text.length > 8 ? text.slice(0, 8) : text
+    }
+
+    function formatActivityTime(value) {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return ''
+      try { return new Date(value).toLocaleString() } catch { return '' }
+    }
 
     function normalizeUrl(raw) {
       let text = String(raw == null ? '' : raw).trim()
@@ -378,7 +657,7 @@ window.__ModuleLoader__.load({
 <body>
 <div class="bb-bar"><div id="bb-target"></div><div id="bb-status"></div></div>
 <div id="bb-stage">
-  <img id="bb-frame" alt="" hidden>
+  <img id="bb-frame" alt="" draggable="false" hidden>
   <div id="bb-placeholder"></div>
 </div>
 <div class="bb-hint" id="bb-hint"></div>
@@ -465,7 +744,7 @@ window.__ModuleLoader__.load({
       else showPlaceholder(T.disconnected)
     }
   }, 1000)
-  function mapPoint(event) {
+  function mapPoint(event, clamp) {
     var rect = img.getBoundingClientRect()
     if (!hasFrame || rect.width <= 0 || rect.height <= 0) return null
     var scale = Math.min(rect.width / width, rect.height / height)
@@ -476,25 +755,96 @@ window.__ModuleLoader__.load({
     var top = rect.top + (rect.height - shownHeight) / 2
     var x = (event.clientX - left) / scale
     var y = (event.clientY - top) / scale
+    if (clamp) {
+      x = Math.max(0, Math.min(width - 1, x))
+      y = Math.max(0, Math.min(height - 1, y))
+      return { x: x, y: y }
+    }
     if (x < 0 || y < 0 || x > width || y > height) return null
     return { x: x, y: y }
   }
   function focusProxy() {
     try { proxy.focus({ preventScroll: true }) } catch (e) { try { proxy.focus() } catch (e2) { /* ignore */ } }
   }
+  var drag = null
+  var dragTimer = null
+  function buttonNameOf(event) {
+    return event.button === 1 ? 'middle' : event.button === 2 ? 'right' : 'left'
+  }
+  function buttonMaskOf(button) {
+    return button === 'left' ? 1 : button === 'right' ? 2 : 4
+  }
+  function modifiersOf(event) {
+    return (event.altKey ? 1 : 0) | (event.ctrlKey ? 2 : 0) | (event.metaKey ? 4 : 0) | (event.shiftKey ? 8 : 0)
+  }
+  function flushDragMove() {
+    if (drag === null) return
+    if (dragTimer !== null) { clearTimeout(dragTimer); dragTimer = null }
+    if (!drag.pending) return
+    drag.pending = false
+    post({ type: 'input', event: { type: 'pointerMove', x: drag.x, y: drag.y, button: drag.button, modifiers: drag.modifiers } })
+  }
+  function finishDrag(event) {
+    if (drag === null) return
+    if (dragTimer !== null) { clearTimeout(dragTimer); dragTimer = null }
+    var point = event ? mapPoint(event, true) : null
+    if (point !== null) { drag.x = point.x; drag.y = point.y }
+    if (event) drag.modifiers = modifiersOf(event)
+    if (drag.moved) {
+      post({ type: 'input', event: { type: 'pointerMove', x: drag.x, y: drag.y, button: drag.button, modifiers: drag.modifiers } })
+    }
+    post({ type: 'input', event: {
+      type: 'pointerUp', x: drag.x, y: drag.y, button: drag.button, clickCount: drag.clickCount, modifiers: drag.modifiers,
+    } })
+    drag = null
+  }
   img.addEventListener('mousedown', function (event) {
     if (event.button !== 0 && event.button !== 1 && event.button !== 2) return
     event.preventDefault()
     focusProxy()
+    if (drag !== null) return
     var point = mapPoint(event)
     if (point === null) return
-    post({ type: 'input', event: {
-      type: 'click',
+    var button = buttonNameOf(event)
+    drag = {
+      button: button,
+      buttons: buttonMaskOf(button),
+      eventButton: event.button,
+      clickCount: event.detail || 1,
+      modifiers: modifiersOf(event),
       x: point.x,
       y: point.y,
-      button: event.button === 0 ? 'left' : event.button === 1 ? 'middle' : 'right',
-      clickCount: event.detail || 1,
+      pending: false,
+      moved: false,
+    }
+    post({ type: 'input', event: {
+      type: 'pointerDown', x: point.x, y: point.y, button: button, clickCount: drag.clickCount, modifiers: drag.modifiers,
     } })
+  })
+  window.addEventListener('mousemove', function (event) {
+    if (drag === null) return
+    var point = mapPoint(event, true)
+    if (point === null) return
+    if (point.x !== drag.x || point.y !== drag.y) drag.moved = true
+    drag.x = point.x
+    drag.y = point.y
+    drag.modifiers = modifiersOf(event)
+    drag.pending = true
+    if (dragTimer !== null) return
+    dragTimer = setTimeout(function () {
+      dragTimer = null
+      flushDragMove()
+    }, 30)
+  })
+  window.addEventListener('mouseup', function (event) {
+    if (drag === null) return
+    if (event.button !== drag.eventButton && (event.buttons & drag.buttons) !== 0) return
+    finishDrag(event)
+  })
+  window.addEventListener('blur', function () { if (drag !== null) finishDrag(null) })
+  window.addEventListener('pagehide', function () { if (drag !== null) finishDrag(null) })
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && drag !== null) finishDrag(null)
   })
   img.addEventListener('contextmenu', function (event) { event.preventDefault() })
   var wheel = null
@@ -575,9 +925,58 @@ window.__ModuleLoader__.load({
       .dsh-bb-inputproxy { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; opacity: 0; resize: none; pointer-events: none; }
     `
 
-    function BrowserIcon() {
+    const MANAGER_CSS = `
+      .dsh-bbm-root { box-sizing: border-box; height: 100%; min-height: 0; overflow-y: auto; padding: 26px 16px 20px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 13px; line-height: 1.45; }
+      .dsh-bbm-inner { max-width: 920px; margin: 0 auto; }
+      .dsh-bbm-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+      .dsh-bbm-heading { display: flex; align-items: flex-start; gap: 10px; min-width: 0; flex: 1 1 260px; }
+      .dsh-bbm-heading > svg { margin-top: 3px; color: var(--dsw-alias-label-secondary); }
+      .dsh-bbm-titles { min-width: 0; }
+      .dsh-bbm-title { margin: 0; font-size: 20px; font-weight: 500; line-height: 28px; overflow-wrap: anywhere; }
+      .dsh-bbm-count { margin-top: 1px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+      .dsh-bbm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+      .dsh-bbm-btn { box-sizing: border-box; min-height: 30px; padding: 4px 11px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; line-height: 18px; cursor: pointer; white-space: nowrap; }
+      .dsh-bbm-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+      .dsh-bbm-btn:focus-visible { outline: 2px solid var(--dsw-alias-border-selected); outline-offset: 1px; }
+      .dsh-bbm-btn:disabled { opacity: 0.5; cursor: default; }
+      .dsh-bbm-btn-danger { border-color: color-mix(in srgb, var(--dsw-alias-state-error-primary) 40%, var(--dsw-alias-border-l2)); color: var(--dsw-alias-state-error-primary); }
+      .dsh-bbm-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary) 35%, var(--dsw-alias-border-l2)); border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 7%, var(--dsw-alias-bg-layer-1)); color: var(--dsw-alias-state-error-primary); font-size: 12px; overflow-wrap: anywhere; }
+      .dsh-bbm-error > span { flex: 1 1 200px; min-width: 0; }
+      .dsh-bbm-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; padding: 9px 10px; border: 1px solid color-mix(in srgb, var(--dsw-alias-state-warn-primary) 45%, var(--dsw-alias-border-l2)); border-radius: 8px; background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 8%, var(--dsw-alias-bg-layer-1)); font-size: 12px; }
+      .dsh-bbm-confirm-text { flex: 1 1 220px; min-width: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; }
+      .dsh-bbm-progress { flex: 1 1 100%; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+      .dsh-bbm-list { display: flex; flex-direction: column; gap: 10px; }
+      .dsh-bbm-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); }
+      .dsh-bbm-card.is-running { border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, var(--dsw-alias-border-l2)); }
+      .dsh-bbm-card-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 14px; }
+      .dsh-bbm-card-main { flex: 1 1 280px; min-width: 0; }
+      .dsh-bbm-page-title { margin: 0; font-size: 14px; font-weight: 600; line-height: 20px; overflow-wrap: anywhere; }
+      .dsh-bbm-url { margin-top: 2px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; word-break: break-all; }
+      .dsh-bbm-session { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; min-width: 0; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+      .dsh-bbm-session-name { color: var(--dsw-alias-label-primary); font-weight: 500; overflow-wrap: anywhere; }
+      .dsh-bbm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 0 1 auto; }
+      .dsh-bbm-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+      .dsh-bbm-badge { display: inline-flex; align-items: center; gap: 5px; padding: 1px 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 999px; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 18px; white-space: nowrap; }
+      .dsh-bbm-badge::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+      .dsh-bbm-badge.is-ok { color: var(--dsw-alias-state-success-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-success-primary) 35%, var(--dsw-alias-border-l2)); }
+      .dsh-bbm-badge.is-warn { color: var(--dsw-alias-state-warn-primary); border-color: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 38%, var(--dsw-alias-border-l2)); }
+      .dsh-bbm-badge.is-active { color: var(--dsw-alias-brand-primary); border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, var(--dsw-alias-border-l2)); }
+      .dsh-bbm-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; }
+      .dsh-bbm-row-error { padding: 6px 8px; border-radius: 6px; background: color-mix(in srgb, var(--dsw-alias-state-error-primary) 8%, transparent); color: var(--dsw-alias-state-error-primary); font-size: 12px; overflow-wrap: anywhere; }
+      .dsh-bbm-empty { padding: 28px 18px; border: 1px dashed var(--dsw-alias-border-l2); border-radius: 10px; color: var(--dsw-alias-label-secondary); text-align: center; line-height: 1.6; overflow-wrap: anywhere; }
+      .dsh-bbm-loading { padding: 28px 18px; color: var(--dsw-alias-label-secondary); text-align: center; }
+      @media (max-width: 520px) {
+        .dsh-bbm-root { padding: 18px 10px 16px; }
+        .dsh-bbm-card { padding: 10px; }
+        .dsh-bbm-actions { width: 100%; }
+        .dsh-bbm-actions .dsh-bbm-btn { flex: 1 1 auto; }
+      }
+    `
+
+    function BrowserIcon(props) {
+      const requested = props && typeof props.size === 'number' && props.size > 0 ? props.size : 16
       return h('svg', {
-        width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true,
+        width: requested, height: requested, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': true,
         style: { flex: '0 0 auto', color: 'currentColor' },
       },
       h('circle', { cx: 8, cy: 8, r: 6.25, stroke: 'currentColor', strokeWidth: 1.2 }),
@@ -631,6 +1030,8 @@ window.__ModuleLoader__.load({
       const historyRef = useRef(null)
       const wheelRef = useRef(null)
       const wheelTimerRef = useRef(null)
+      const dragRef = useRef(null)
+      const inputQueueRef = useRef(Promise.resolve())
       const closedSeqRef = useRef(0)
       const popupRef = useRef(null)
       const pageLabelRef = useRef('')
@@ -766,7 +1167,12 @@ window.__ModuleLoader__.load({
       }, [])
 
       const sendInput = useCallback((event) => {
-        requestRef.current('input', { event }).catch(() => { /* input is best-effort; the next frame shows the result */ })
+        // Serialize input so a press, its moves and the release can never
+        // overtake each other, while wheel/key/text events share the queue.
+        const run = () => requestRef.current('input', { event })
+        const queued = inputQueueRef.current.then(run, run)
+        inputQueueRef.current = queued.then(() => undefined, () => undefined)
+        queued.catch(() => { /* input is best-effort; the next frame shows the result */ })
       }, [])
 
       const postPopup = useCallback((message) => {
@@ -783,7 +1189,7 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      const mapPoint = (event) => {
+      const mapPoint = useCallback((event, clamp = false) => {
         const img = imgRef.current
         const current = frameRef.current
         if (!img || !current || current.width <= 0 || current.height <= 0) return null
@@ -795,11 +1201,139 @@ window.__ModuleLoader__.load({
         const shownHeight = current.height * scale
         const left = rect.left + (rect.width - shownWidth) / 2
         const top = rect.top + (rect.height - shownHeight) / 2
-        const x = (event.clientX - left) / scale
-        const y = (event.clientY - top) / scale
+        let x = (event.clientX - left) / scale
+        let y = (event.clientY - top) / scale
+        if (clamp === true) {
+          x = Math.min(Math.max(x, 0), Math.max(0, current.width - 1))
+          y = Math.min(Math.max(y, 0), Math.max(0, current.height - 1))
+          return { x, y }
+        }
         if (x < 0 || y < 0 || x > current.width || y > current.height) return null
         return { x, y }
-      }
+      }, [])
+
+      const targetKeyValue = target ? targetKey(target) : ''
+
+      const flushDragMove = useCallback(() => {
+        const drag = dragRef.current
+        if (drag === null) return
+        if (drag.timer !== null) {
+          clearTimeout(drag.timer)
+          drag.timer = null
+        }
+        if (drag.pending !== true) return
+        drag.pending = false
+        sendInput({ type: 'pointerMove', x: drag.x, y: drag.y, button: drag.button, modifiers: drag.modifiers })
+      }, [sendInput])
+
+      const releaseDrag = useCallback((flush) => {
+        const drag = dragRef.current
+        if (drag === null) return
+        if (flush === true && (drag.moved === true || drag.pending === true)) {
+          drag.pending = true
+          flushDragMove()
+        }
+        if (drag.timer !== null) {
+          clearTimeout(drag.timer)
+          drag.timer = null
+        }
+        dragRef.current = null
+        sendInput({
+          type: 'pointerUp',
+          x: drag.x,
+          y: drag.y,
+          button: drag.button,
+          clickCount: drag.clickCount,
+          modifiers: drag.modifiers,
+        })
+      }, [flushDragMove, sendInput])
+
+      const beginDrag = useCallback((event) => {
+        if (event.button !== 0 && event.button !== 1 && event.button !== 2) return
+        event.preventDefault()
+        if (dragRef.current !== null) return
+        if (inputRef.current !== null) {
+          try { inputRef.current.focus({ preventScroll: true }) } catch { inputRef.current.focus() }
+        }
+        const point = mapPoint(event)
+        if (point === null) return
+        const button = mouseButtonName(event.button)
+        const drag = {
+          button,
+          buttons: mouseButtonMask(button),
+          eventButton: event.button,
+          clickCount: Number(event.detail) || 1,
+          modifiers: mouseModifiers(event),
+          x: point.x,
+          y: point.y,
+          startX: point.x,
+          startY: point.y,
+          pending: false,
+          moved: false,
+          timer: null,
+        }
+        dragRef.current = drag
+        sendInput({
+          type: 'pointerDown',
+          x: point.x,
+          y: point.y,
+          button,
+          clickCount: drag.clickCount,
+          modifiers: drag.modifiers,
+        })
+      }, [mapPoint, sendInput])
+
+      // A drag may leave the image (or the panel) before the button is
+      // released. Window-level move/up handlers clamp the point to the shared
+      // viewport and guarantee a release on blur, hidden pages and target
+      // changes so the page cannot be left with a button held down.
+      useEffect(() => {
+        if (!targetKeyValue) return undefined
+        const onMove = (event) => {
+          const drag = dragRef.current
+          if (drag === null) return
+          const point = mapPoint(event, true)
+          if (point === null) return
+          if (point.x !== drag.startX || point.y !== drag.startY) drag.moved = true
+          drag.x = point.x
+          drag.y = point.y
+          drag.modifiers = mouseModifiers(event)
+          drag.pending = true
+          if (drag.timer !== null) return
+          drag.timer = setTimeout(() => {
+            const current = dragRef.current
+            if (current === null || current !== drag) return
+            current.timer = null
+            flushDragMove()
+          }, 35)
+        }
+        const onUp = (event) => {
+          const drag = dragRef.current
+          if (drag === null) return
+          if (event.button !== drag.eventButton && (event.buttons & drag.buttons) !== 0) return
+          const point = mapPoint(event, true)
+          if (point !== null) {
+            if (point.x !== drag.startX || point.y !== drag.startY) drag.moved = true
+            drag.x = point.x
+            drag.y = point.y
+          }
+          drag.modifiers = mouseModifiers(event)
+          releaseDrag(true)
+        }
+        const onBlur = () => { releaseDrag(true) }
+        const onVisibility = () => { if (document.hidden) releaseDrag(true) }
+        window.addEventListener('mousemove', onMove)
+        window.addEventListener('mouseup', onUp)
+        window.addEventListener('blur', onBlur)
+        document.addEventListener('visibilitychange', onVisibility)
+        return () => {
+          window.removeEventListener('mousemove', onMove)
+          window.removeEventListener('mouseup', onUp)
+          window.removeEventListener('blur', onBlur)
+          document.removeEventListener('visibilitychange', onVisibility)
+          releaseDrag(true)
+        }
+      }, [targetKeyValue, mapPoint, flushDragMove, releaseDrag])
 
       useEffect(() => {
         aliveRef.current = true
@@ -886,7 +1420,6 @@ window.__ModuleLoader__.load({
       }, [sessionId, applyServerState, openTarget, loadFiles, clearLocal])
 
       // Poll the shared browser's latest screencast frame while this panel is visible.
-      const targetKeyValue = target ? targetKey(target) : ''
       useEffect(() => {
         if (!targetKeyValue) return undefined
         let stopped = false
@@ -961,7 +1494,8 @@ window.__ModuleLoader__.load({
           }
           if (data.type === 'input' && data.event && typeof data.event === 'object') {
             const input = data.event
-            if (input.type === 'click' || input.type === 'wheel' || input.type === 'key' || input.type === 'text') {
+            if (input.type === 'click' || input.type === 'pointerDown' || input.type === 'pointerMove' || input.type === 'pointerUp'
+              || input.type === 'wheel' || input.type === 'key' || input.type === 'text') {
               sendInput(input)
             }
           }
@@ -1178,24 +1712,6 @@ window.__ModuleLoader__.load({
         openTarget({ mode: 'file', filePath: value })
       }
 
-      const onPageMouseDown = (event) => {
-        if (event.button !== 0 && event.button !== 1 && event.button !== 2) return
-        event.preventDefault()
-        if (inputRef.current !== null) {
-          try { inputRef.current.focus({ preventScroll: true }) } catch { inputRef.current.focus() }
-        }
-        const point = mapPoint(event)
-        if (point === null) return
-        const button = event.button === 0 ? 'left' : event.button === 1 ? 'middle' : 'right'
-        sendInput({
-          type: 'click',
-          x: point.x,
-          y: point.y,
-          button,
-          clickCount: event.detail || 1,
-        })
-      }
-
       const onPageKeyDown = (event) => {
         if (event.isComposing || event.key === 'Process') return
         if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(event.key)) return
@@ -1312,7 +1828,7 @@ window.__ModuleLoader__.load({
                   src: `data:image/jpeg;base64,${frame.data}`,
                   alt: t('frame.title'),
                   draggable: false,
-                  onMouseDown: onPageMouseDown,
+                  onMouseDown: beginDrag,
                   onContextMenu: (event) => { event.preventDefault() },
                 })
                 : h('div', { className: 'dsh-bb-empty' }, t('loading')),
@@ -1331,11 +1847,311 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'dsh-bb-empty' }, opening ? t('loading') : t('empty'))))
     }
 
+    function ManagerPage(props) {
+      const requestRef = useRef(props.request)
+      requestRef.current = props.request
+      const openSessionRef = useRef(props.openSession)
+      openSessionRef.current = props.openSession
+      const tRef = useRef(props.t)
+      tRef.current = props.t
+
+      const [items, setItems] = useState([])
+      const [hasLoaded, setHasLoaded] = useState(false)
+      const [loading, setLoading] = useState(true)
+      const [refreshing, setRefreshing] = useState(false)
+      const [error, setError] = useState('')
+      const [actionError, setActionError] = useState('')
+      const [rowErrors, setRowErrors] = useState({})
+      const [closingIds, setClosingIds] = useState(() => new Set())
+      const [confirmingAll, setConfirmingAll] = useState(false)
+      const [closingAll, setClosingAll] = useState(null)
+
+      const mountedRef = useRef(true)
+      const requestSeqRef = useRef(0)
+      const itemsRef = useRef(items)
+      itemsRef.current = items
+      const closingRef = useRef(new Set())
+
+      const refresh = useCallback(async (manual) => {
+        const seq = requestSeqRef.current + 1
+        requestSeqRef.current = seq
+        if (manual) setRefreshing(true)
+        let result
+        try {
+          result = await requestRef.current('list', {})
+        } catch (cause) {
+          result = { ok: false, error: { message: cause && cause.message ? cause.message : String(cause) } }
+        }
+        // A slower, older response must never replace a newer one.
+        if (!mountedRef.current || seq !== requestSeqRef.current) return
+        if (result && result.ok && result.value) {
+          const next = Array.isArray(result.value.items) ? result.value.items : []
+          setItems(next)
+          setHasLoaded(true)
+          setError('')
+          const keep = new Set(next.map(item => String(item.sessionId)))
+          setRowErrors(prev => {
+            const keys = Object.keys(prev)
+            if (keys.every(key => keep.has(key))) return prev
+            const copy = {}
+            for (const key of keys) if (keep.has(key)) copy[key] = prev[key]
+            return copy
+          })
+        } else {
+          const message = result && result.error && typeof result.error.message === 'string'
+            ? result.error.message
+            : tRef.current('manager.error')
+          setError(message)
+        }
+        setLoading(false)
+        setRefreshing(false)
+      }, [])
+
+      useEffect(() => {
+        mountedRef.current = true
+        refresh(false)
+        const timer = setInterval(() => { refresh(false) }, MANAGER_POLL_MS)
+        return () => {
+          mountedRef.current = false
+          clearInterval(timer)
+          requestSeqRef.current += 1
+        }
+      }, [refresh])
+
+      useEffect(() => {
+        if (confirmingAll && !items.some(item => item.running)) setConfirmingAll(false)
+      }, [confirmingAll, items])
+
+      const closeOne = useCallback(async (sessionId) => {
+        if (closingRef.current.has(sessionId)) return
+        closingRef.current.add(sessionId)
+        setClosingIds(new Set(closingRef.current))
+        setRowErrors(prev => {
+          if (!(sessionId in prev)) return prev
+          const next = Object.assign({}, prev)
+          delete next[sessionId]
+          return next
+        })
+        let message = ''
+        try {
+          const result = await requestRef.current('close', { sessionId })
+          if (!result || !result.ok) {
+            message = result && result.error && typeof result.error.message === 'string'
+              ? result.error.message
+              : tRef.current('manager.closeFailedGeneric')
+          }
+        } catch (cause) {
+          message = cause && cause.message ? cause.message : String(cause)
+        }
+        closingRef.current.delete(sessionId)
+        if (!mountedRef.current) return
+        setClosingIds(new Set(closingRef.current))
+        if (message.length > 0) {
+          setRowErrors(prev => Object.assign({}, prev, { [sessionId]: message }))
+        }
+        await refresh(false)
+      }, [refresh])
+
+      const closeAllRunning = useCallback(async () => {
+        const targets = itemsRef.current
+          .filter(item => item.running)
+          .map(item => String(item.sessionId))
+        setConfirmingAll(false)
+        if (targets.length === 0) return
+        setActionError('')
+        setRowErrors({})
+        setClosingAll({ done: 0, total: targets.length })
+        const failures = []
+        for (let index = 0; index < targets.length; index += 1) {
+          if (!mountedRef.current) return
+          const sessionId = targets[index]
+          setClosingAll({ done: index, total: targets.length })
+          let message = ''
+          try {
+            const result = await requestRef.current('close', { sessionId })
+            if (!result || !result.ok) {
+              message = result && result.error && typeof result.error.message === 'string'
+                ? result.error.message
+                : tRef.current('manager.closeFailedGeneric')
+            }
+          } catch (cause) {
+            message = cause && cause.message ? cause.message : String(cause)
+          }
+          if (message.length > 0) failures.push({ sessionId, message })
+          if (mountedRef.current) setClosingAll({ done: index + 1, total: targets.length })
+        }
+        if (!mountedRef.current) return
+        if (failures.length > 0) {
+          const details = failures
+            .map(failure => `${shortSessionId(failure.sessionId)}: ${failure.message}`)
+            .join('; ')
+          setActionError(tRef.current('manager.closeAllFailed', { count: failures.length, details }))
+          setRowErrors(prev => {
+            const next = Object.assign({}, prev)
+            for (const failure of failures) next[failure.sessionId] = failure.message
+            return next
+          })
+        }
+        await refresh(false)
+        if (!mountedRef.current) return
+        setClosingAll(null)
+      }, [refresh])
+
+      const openSession = useCallback((sessionId) => {
+        try {
+          const opener = openSessionRef.current
+          if (typeof opener === 'function') opener(sessionId)
+        } catch (cause) {
+          if (mountedRef.current) setActionError(tRef.current('manager.openFailed'))
+        }
+      }, [])
+
+      const t = props.t
+      const runningCount = items.reduce((count, item) => count + (item.running ? 1 : 0), 0)
+      const total = items.length
+
+      return h('div', { className: 'dsh-bbm-root' },
+        h('style', null, MANAGER_CSS),
+        h('div', { className: 'dsh-bbm-inner' },
+          h('div', { className: 'dsh-bbm-header' },
+            h('div', { className: 'dsh-bbm-heading' },
+              h(BrowserIcon, { size: 20 }),
+              h('div', { className: 'dsh-bbm-titles' },
+                h('h1', { className: 'dsh-bbm-title' }, t('manager.title')),
+                h('div', { className: 'dsh-bbm-count' }, t('manager.count', { running: runningCount, total })))),
+            h('div', { className: 'dsh-bbm-toolbar' },
+              h('button', {
+                type: 'button',
+                className: 'dsh-bbm-btn',
+                disabled: refreshing,
+                onClick: () => { refresh(true) },
+              }, refreshing ? t('manager.refreshing') : t('manager.refresh')),
+              h('button', {
+                type: 'button',
+                className: 'dsh-bbm-btn dsh-bbm-btn-danger',
+                disabled: runningCount === 0 || closingAll !== null || confirmingAll,
+                onClick: () => {
+                  setActionError('')
+                  setConfirmingAll(true)
+                },
+              }, t('manager.closeAll')))),
+          error ? h('div', { className: 'dsh-bbm-error', role: 'alert' },
+            h('span', null, error),
+            h('button', {
+              type: 'button',
+              className: 'dsh-bbm-btn',
+              disabled: refreshing,
+              onClick: () => { refresh(true) },
+            }, t('manager.retry'))) : null,
+          actionError ? h('div', { className: 'dsh-bbm-error', role: 'alert' }, h('span', null, actionError)) : null,
+          confirmingAll && runningCount > 0 ? h('div', {
+            className: 'dsh-bbm-confirm',
+            role: 'group',
+            'aria-label': t('manager.closeAll'),
+          },
+          h('span', { className: 'dsh-bbm-confirm-text' }, t('manager.closeAllConfirm', { running: runningCount })),
+          h('button', {
+            type: 'button',
+            className: 'dsh-bbm-btn dsh-bbm-btn-danger',
+            disabled: closingAll !== null,
+            onClick: () => { closeAllRunning() },
+          }, t('manager.closeAllConfirmAction')),
+          h('button', {
+            type: 'button',
+            className: 'dsh-bbm-btn',
+            disabled: closingAll !== null,
+            onClick: () => { setConfirmingAll(false) },
+          }, t('manager.closeAllCancel'))) : null,
+          closingAll !== null ? h('div', { className: 'dsh-bbm-progress', role: 'status' },
+            t('manager.closeAllProgress', { done: closingAll.done, total: closingAll.total })) : null,
+          (loading && !hasLoaded)
+            ? h('div', { className: 'dsh-bbm-loading' }, t('manager.loading'))
+            : (!hasLoaded && error)
+              ? null
+              : items.length === 0
+                ? h('div', { className: 'dsh-bbm-empty' }, t('manager.empty'))
+                : h('div', { className: 'dsh-bbm-list' }, items.map(item => {
+                  const id = String(item.sessionId)
+                  const closing = closingIds.has(id)
+                  const busy = closing || closingAll !== null
+                  const heading = item.pageTitle || item.target || item.currentUrl || t('manager.unknownPage')
+                  const address = typeof item.currentUrl === 'string' ? item.currentUrl : ''
+                  const sessionTitle = item.sessionTitle || shortSessionId(id)
+                  const workspace = typeof item.workspace === 'string' && item.workspace.length > 0 ? item.workspace : ''
+                  const lastActive = formatActivityTime(item.lastActiveAt)
+                  const rowError = rowErrors[id]
+                  const browserTone = item.running ? 'is-ok' : (item.hasPage ? 'is-warn' : '')
+                  const agentTone = item.agentRunning ? 'is-active' : ''
+                  const panelTone = item.panelOpen ? 'is-ok' : ''
+                  return h('section', {
+                    key: id,
+                    className: `dsh-bbm-card${item.running ? ' is-running' : ''}`,
+                  },
+                  h('div', { className: 'dsh-bbm-card-top' },
+                    h('div', { className: 'dsh-bbm-card-main' },
+                      h('h2', { className: 'dsh-bbm-page-title' }, heading),
+                      address.length > 0 && address !== heading
+                        ? h('div', { className: 'dsh-bbm-url', title: address }, address)
+                        : null,
+                      h('div', { className: 'dsh-bbm-session' },
+                        h('span', { className: 'dsh-bbm-session-name' }, t('manager.session', { name: sessionTitle })),
+                        workspace.length > 0 ? h('span', null, t('manager.workspace', { name: workspace })) : null)),
+                    h('div', { className: 'dsh-bbm-actions' },
+                      h('button', {
+                        type: 'button',
+                        className: 'dsh-bbm-btn',
+                        disabled: busy,
+                        onClick: () => { openSession(id) },
+                      }, t('manager.openSession')),
+                      h('button', {
+                        type: 'button',
+                        className: 'dsh-bbm-btn dsh-bbm-btn-danger',
+                        disabled: busy,
+                        onClick: () => { closeOne(id) },
+                      }, closing ? t('manager.closing') : t('manager.close')))),
+                  h('div', { className: 'dsh-bbm-badges' },
+                    h('span', { className: `dsh-bbm-badge ${browserTone}`.trim() },
+                      item.running ? t('manager.status.running') : (item.hasPage ? t('manager.status.retained') : t('manager.status.stopped'))),
+                    h('span', { className: `dsh-bbm-badge ${agentTone}`.trim() },
+                      item.agentRunning ? t('manager.agent.running') : t('manager.agent.idle')),
+                    h('span', { className: `dsh-bbm-badge ${panelTone}`.trim() },
+                      item.panelOpen ? t('manager.panel.open') : t('manager.panel.closed'))),
+                  lastActive.length > 0
+                    ? h('div', { className: 'dsh-bbm-meta' }, t('manager.lastActive', { time: lastActive }))
+                    : null,
+                  closing ? h('div', { className: 'dsh-bbm-progress', role: 'status' }, t('manager.closing')) : null,
+                  rowError
+                    ? h('div', { className: 'dsh-bbm-row-error', role: 'alert' },
+                      t('manager.closeFailed', { message: rowError }))
+                    : null)
+                }))))
+    }
+
     return {
-      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'connection'],
+      inject: ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'connection', 'uiWorkspace'],
       apply(ctx) {
         const t = ctx.locale.bind(NS)
         ctx.effect(() => ctx.locale.register(NS, dictionaries), 'builtin-browser: dictionaries')
+
+        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
+          name: 'sidebar.panellist',
+          id: MANAGER_ID,
+          order: 30,
+          label: () => t('manager.navLabel'),
+          locale: NS,
+        }, BrowserIcon)), 'builtin-browser: sidebar browser manager entry')
+
+        ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
+          name: 'main',
+          key: MANAGER_ID,
+          locale: NS,
+          inject: () => ({
+            t,
+            request: (endpoint, payload, signal) => ctx.connection.rpc.call(
+              CHANNEL, endpoint, payload || {}, signal),
+            openSession: (sessionId) => ctx.uiWorkspace.openSession(sessionId),
+          }),
+        }, ManagerPage)), 'builtin-browser: browser manager page')
 
         ctx.effect(() => {
           const disposeType = ctx.sidebarRightTabs.register({
