@@ -20,10 +20,15 @@ window.__ModuleLoader__.load({
     const KIND = `${PACKAGE_NAME}/browser`
     const CHANNEL = '/builtin-browser'
     const STORAGE_PREFIX = 'dsh.builtin-browser.v1.'
+    const TOOLBAR_KEY = 'dsh.builtin-browser.toolbarExpanded'
     const POLL_MS = 900
-    const FRAME_POLL_MS = 250
+    const DEFAULT_FPS = 4
     const MANAGER_ID = 'builtin-browser-manager'
     const MANAGER_POLL_MS = 2000
+
+    function frameRate(value) {
+      return Number.isInteger(value) && value >= 1 && value <= 30 ? value : DEFAULT_FPS
+    }
 
     /** Translate DOM mouse events into the CDP-facing drag payload. */
     function mouseButtonName(button) {
@@ -46,13 +51,27 @@ window.__ModuleLoader__.load({
       'back': '后退',
       'forward': '前进',
       'close': '结束',
-      'file.select': '工作区 HTML 文件',
+      'toolbar.more': '更多',
+      'toolbar.less': '收起',
+      'file.select': '在侧栏打开 HTML',
+      'file.newTab': '在新标签页打开 HTML',
       'file.placeholder': '选择 HTML 文件…',
       'file.loading': '加载文件列表…',
       'file.none': '工作区未找到 HTML 文件',
-      'empty': '在地址栏输入网址，或从工作区选择 HTML 文件进行预览。',
+      'empty': '输入网址，或展开“更多”选择工作区 HTML 文件。',
       'frame.title': '内置浏览器页面',
       'loading': '加载中…',
+      'health.launching': '正在启动浏览器…', 'health.navigating': '正在加载网页…',
+      'health.waiting-frame': '网页已加载，正在获取画面…',
+      'health.recovering': '正在恢复画面…',
+      'health.stalled': '暂时无法获取画面',
+      'health.background-target': '当前控制的标签页位于后台',
+      'health.disconnected': '浏览器连接已断开',
+      'health.recover': '恢复画面',
+      'health.reload': '重新加载网页',
+      'tabs.label': '标签页',
+      'tabs.switch': '切换标签页',
+      'tabs.close': '关闭标签页',
       'live.hint': '点击画面操作 · 按住拖动/选文字 · 滚轮滚动 · 可直接输入或粘贴',
       'popout.live': '弹出实时画面',
       'popout.title': '内置浏览器 · 实时画面',
@@ -115,13 +134,27 @@ window.__ModuleLoader__.load({
       'back': 'Back',
       'forward': 'Forward',
       'close': 'End',
-      'file.select': 'Workspace HTML file',
+      'toolbar.more': 'More',
+      'toolbar.less': 'Less',
+      'file.select': 'Open HTML in sidebar',
+      'file.newTab': 'Open HTML in new tab',
       'file.placeholder': 'Choose HTML file…',
       'file.loading': 'Loading files…',
       'file.none': 'No HTML files in this workspace',
-      'empty': 'Enter a URL in the address bar or choose an HTML file from the workspace to preview it.',
+      'empty': 'Enter a URL or expand More to choose a workspace HTML file.',
       'frame.title': 'Built-in browser page',
       'loading': 'Loading…',
+      'health.launching': 'Starting browser…', 'health.navigating': 'Loading page…',
+      'health.waiting-frame': 'Page loaded; waiting for a live frame…',
+      'health.recovering': 'Recovering the live view…',
+      'health.stalled': 'The live view is temporarily unavailable',
+      'health.background-target': 'The controlled page is in the background',
+      'health.disconnected': 'Browser connection disconnected',
+      'health.recover': 'Recover live view',
+      'health.reload': 'Reload page',
+      'tabs.label': 'Tabs',
+      'tabs.switch': 'Switch tab',
+      'tabs.close': 'Close tab',
       'live.hint': 'Click the page to interact · press and drag to select text or move controls · scroll with the wheel · type or paste',
       'popout.live': 'Pop out live view',
       'popout.title': 'Built-in browser · Live view',
@@ -184,13 +217,18 @@ window.__ModuleLoader__.load({
       'back': '戻る',
       'forward': '進む',
       'close': '終了',
-      'file.select': 'ワークスペースの HTML ファイル',
+      'toolbar.more': 'その他',
+      'toolbar.less': '閉じる',
+      'file.select': 'サイドバーで HTML を開く',
+      'file.newTab': '新しいタブで HTML を開く',
       'file.placeholder': 'HTML ファイルを選択…',
       'file.loading': 'ファイルを読み込み中…',
       'file.none': 'ワークスペースに HTML ファイルがありません',
-      'empty': 'アドレスバーに URL を入力するか、ワークスペースから HTML ファイルを選んでプレビューします。',
+      'empty': 'URL を入力するか、「その他」を開いてワークスペースの HTML ファイルを選択してください。',
       'frame.title': '内蔵ブラウザのページ',
       'loading': '読み込み中…',
+      'health.launching': 'ブラウザを起動中…', 'health.navigating': 'ページを読み込み中…',
+      'health.waiting-frame': 'ページを読み込みました。画面を待っています…', 'health.recovering': '画面を復元中…', 'health.stalled': '画面を取得できません', 'health.background-target': '制御中のページが背面です。復元中…', 'health.disconnected': 'ブラウザ接続が切断されました', 'health.recover': '画面を復元', 'health.reload': 'ページを再読み込み', 'tabs.label': 'タブ', 'tabs.switch': 'タブを切り替え', 'tabs.close': 'タブを閉じる',
       'live.hint': 'クリックで操作 · 押したままドラッグで選択・移動 · ホイールでスクロール · 入力・貼り付け可',
       'popout.live': 'ライブ表示をポップアウト',
       'popout.title': '内蔵ブラウザ · ライブ表示',
@@ -253,13 +291,18 @@ window.__ModuleLoader__.load({
       'back': 'Atrás',
       'forward': 'Adelante',
       'close': 'Finalizar',
-      'file.select': 'Archivo HTML del espacio de trabajo',
+      'toolbar.more': 'Más',
+      'toolbar.less': 'Menos',
+      'file.select': 'Abrir HTML en la barra lateral',
+      'file.newTab': 'Abrir HTML en otra pestaña',
       'file.placeholder': 'Elegir archivo HTML…',
       'file.loading': 'Cargando archivos…',
       'file.none': 'No hay archivos HTML en este espacio de trabajo',
-      'empty': 'Introduce una URL en la barra de direcciones o elige un archivo HTML del espacio de trabajo para previsualizarlo.',
+      'empty': 'Introduce una URL o abre «Más» para elegir un archivo HTML del espacio de trabajo.',
       'frame.title': 'Página del navegador integrado',
       'loading': 'Cargando…',
+      'health.launching': 'Iniciando el navegador…', 'health.navigating': 'Cargando la página…',
+      'health.waiting-frame': 'Página cargada; esperando la imagen…', 'health.recovering': 'Recuperando la imagen…', 'health.stalled': 'La imagen no está disponible temporalmente', 'health.background-target': 'La página controlada está en segundo plano; recuperando…', 'health.disconnected': 'La conexión del navegador se desconectó', 'health.recover': 'Recuperar imagen', 'health.reload': 'Recargar página', 'tabs.label': 'Pestañas', 'tabs.switch': 'Cambiar pestaña', 'tabs.close': 'Cerrar pestaña',
       'live.hint': 'Haz clic para interactuar · mantén pulsado y arrastra para seleccionar o mover · rueda para desplazar · escribe o pega',
       'popout.live': 'Mostrar vista en vivo aparte',
       'popout.title': 'Navegador integrado · Vista en vivo',
@@ -322,13 +365,18 @@ window.__ModuleLoader__.load({
       'back': 'Précédent',
       'forward': 'Suivant',
       'close': 'Terminer',
-      'file.select': 'Fichier HTML de l\'espace de travail',
+      'toolbar.more': 'Plus',
+      'toolbar.less': 'Moins',
+      'file.select': 'HTML dans la barre latérale',
+      'file.newTab': 'HTML dans un nouvel onglet',
       'file.placeholder': 'Choisir un fichier HTML…',
       'file.loading': 'Chargement des fichiers…',
       'file.none': 'Aucun fichier HTML dans cet espace de travail',
-      'empty': 'Saisissez une URL dans la barre d\'adresse ou choisissez un fichier HTML de l\'espace de travail à prévisualiser.',
+      'empty': 'Saisissez une URL ou ouvrez « Plus » pour choisir un fichier HTML de l’espace de travail.',
       'frame.title': 'Page du navigateur intégré',
       'loading': 'Chargement…',
+      'health.launching': 'Démarrage du navigateur…', 'health.navigating': 'Chargement de la page…',
+      'health.waiting-frame': 'Page chargée ; attente de l’image…', 'health.recovering': 'Récupération de l’image…', 'health.stalled': 'Image temporairement indisponible', 'health.background-target': 'La page contrôlée est en arrière-plan ; récupération…', 'health.disconnected': 'Connexion au navigateur interrompue', 'health.recover': 'Récupérer l’image', 'health.reload': 'Recharger la page', 'tabs.label': 'Onglets', 'tabs.switch': 'Changer d’onglet', 'tabs.close': 'Fermer l’onglet',
       'live.hint': 'Cliquez pour interagir · maintenez le bouton et glissez pour sélectionner ou déplacer · molette pour défiler · saisissez ou collez',
       'popout.live': 'Afficher la vue en direct à part',
       'popout.title': 'Navigateur intégré · Vue en direct',
@@ -391,13 +439,18 @@ window.__ModuleLoader__.load({
       'back': 'Zurück',
       'forward': 'Vorwärts',
       'close': 'Beenden',
-      'file.select': 'HTML-Datei im Arbeitsbereich',
+      'toolbar.more': 'Mehr',
+      'toolbar.less': 'Weniger',
+      'file.select': 'HTML in der Seitenleiste öffnen',
+      'file.newTab': 'HTML in neuem Tab öffnen',
       'file.placeholder': 'HTML-Datei wählen…',
       'file.loading': 'Dateien werden geladen…',
       'file.none': 'Keine HTML-Dateien im Arbeitsbereich',
-      'empty': 'Gib eine URL in die Adressleiste ein oder wähle eine HTML-Datei aus dem Arbeitsbereich zur Vorschau.',
+      'empty': 'Gib eine URL ein oder öffne „Mehr“, um eine HTML-Datei aus dem Arbeitsbereich auszuwählen.',
       'frame.title': 'Seite des integrierten Browsers',
       'loading': 'Lädt…',
+      'health.launching': 'Browser wird gestartet…', 'health.navigating': 'Seite wird geladen…',
+      'health.waiting-frame': 'Seite geladen; warte auf Livebild…', 'health.recovering': 'Livebild wird wiederhergestellt…', 'health.stalled': 'Livebild vorübergehend nicht verfügbar', 'health.background-target': 'Die gesteuerte Seite ist im Hintergrund; wird wiederhergestellt…', 'health.disconnected': 'Browserverbindung getrennt', 'health.recover': 'Livebild wiederherstellen', 'health.reload': 'Seite neu laden', 'tabs.label': 'Tabs', 'tabs.switch': 'Tab wechseln', 'tabs.close': 'Tab schließen',
       'live.hint': 'Klicken zum Bedienen · gedrückt halten und ziehen zum Auswählen oder Verschieben · Rad zum Scrollen · tippen oder einfügen',
       'popout.live': 'Live-Ansicht herauslösen',
       'popout.title': 'Integrierter Browser · Live-Ansicht',
@@ -460,13 +513,18 @@ window.__ModuleLoader__.load({
       'back': 'Назад',
       'forward': 'Вперёд',
       'close': 'Завершить',
-      'file.select': 'HTML-файл рабочей области',
+      'toolbar.more': 'Ещё',
+      'toolbar.less': 'Свернуть',
+      'file.select': 'HTML на боковой панели',
+      'file.newTab': 'HTML в новой вкладке',
       'file.placeholder': 'Выбрать HTML-файл…',
       'file.loading': 'Загрузка файлов…',
       'file.none': 'В рабочей области нет HTML-файлов',
-      'empty': 'Введите URL в адресной строке или выберите HTML-файл из рабочей области для предпросмотра.',
+      'empty': 'Введите URL или откройте «Ещё», чтобы выбрать HTML-файл из рабочей области.',
       'frame.title': 'Страница встроенного браузера',
       'loading': 'Загрузка…',
+      'health.launching': 'Запуск браузера…', 'health.navigating': 'Загрузка страницы…',
+      'health.waiting-frame': 'Страница загружена; ожидается кадр…', 'health.recovering': 'Восстановление изображения…', 'health.stalled': 'Изображение временно недоступно', 'health.background-target': 'Управляемая страница в фоне; восстановление…', 'health.disconnected': 'Соединение с браузером разорвано', 'health.recover': 'Восстановить изображение', 'health.reload': 'Перезагрузить страницу', 'tabs.label': 'Вкладки', 'tabs.switch': 'Переключить вкладку', 'tabs.close': 'Закрыть вкладку',
       'live.hint': 'Клик — действие · удерживайте и перетаскивайте для выделения или перемещения · колесо — прокрутка · ввод или вставка',
       'popout.live': 'Открыть живую трансляцию',
       'popout.title': 'Встроенный браузер · Живая трансляция',
@@ -529,13 +587,18 @@ window.__ModuleLoader__.load({
       'back': 'Voltar',
       'forward': 'Avançar',
       'close': 'Encerrar',
-      'file.select': 'Arquivo HTML do espaço de trabalho',
+      'toolbar.more': 'Mais',
+      'toolbar.less': 'Menos',
+      'file.select': 'Abrir HTML na barra lateral',
+      'file.newTab': 'Abrir HTML em nova aba',
       'file.placeholder': 'Escolher arquivo HTML…',
       'file.loading': 'Carregando arquivos…',
       'file.none': 'Nenhum arquivo HTML neste espaço de trabalho',
-      'empty': 'Digite uma URL na barra de endereço ou escolha um arquivo HTML do espaço de trabalho para visualizar.',
+      'empty': 'Digite uma URL ou abra “Mais” para escolher um arquivo HTML do espaço de trabalho.',
       'frame.title': 'Página do navegador integrado',
       'loading': 'Carregando…',
+      'health.launching': 'Iniciando o navegador…', 'health.navigating': 'Carregando página…',
+      'health.waiting-frame': 'Página carregada; aguardando a imagem…', 'health.recovering': 'Restaurando a imagem…', 'health.stalled': 'A imagem está temporariamente indisponível', 'health.background-target': 'A página controlada está em segundo plano; restaurando…', 'health.disconnected': 'A conexão do navegador foi encerrada', 'health.recover': 'Restaurar imagem', 'health.reload': 'Recarregar página', 'tabs.label': 'Abas', 'tabs.switch': 'Trocar aba', 'tabs.close': 'Fechar aba',
       'live.hint': 'Clique para interagir · mantenha pressionado e arraste para selecionar ou mover · roda para rolar · digite ou cole',
       'popout.live': 'Destacar visualização ao vivo',
       'popout.title': 'Navegador integrado · Visualização ao vivo',
@@ -673,6 +736,8 @@ window.__ModuleLoader__.load({
   var stage = document.getElementById('bb-stage')
   var proxy = document.getElementById('bb-proxy')
   var hasFrame = false
+  var serial = -1
+  var blocked = true
   var width = 1280
   var height = 800
   var lastMessageAt = Date.now()
@@ -693,6 +758,10 @@ window.__ModuleLoader__.load({
     }
   } catch (e) { /* theme variables are optional */ }
   function post(message) {
+    if (message.type === 'input') {
+      if (!hasFrame || (blocked && message.event.type !== 'pointerUp')) return
+      message.serial = serial
+    }
     try { if (window.opener) window.opener.postMessage(message, '*') } catch (e) { /* opener may be gone */ }
   }
   function showPlaceholder(text) {
@@ -702,9 +771,10 @@ window.__ModuleLoader__.load({
   }
   function applyFrame(message) {
     if (!message || typeof message.data !== 'string' || message.data.length === 0) return
-    img.src = 'data:image/jpeg;base64,' + message.data
+    img.src = 'data:' + (message.mime === 'image/png' ? 'image/png' : 'image/jpeg') + ';base64,' + message.data
     img.hidden = false
     img.className = ''
+    blocked = false
     hasFrame = true
     placeholder.hidden = true
     width = Number(message.width) || width
@@ -714,10 +784,11 @@ window.__ModuleLoader__.load({
   }
   function applyHeartbeat(message) {
     if (typeof message.target === 'string') targetEl.textContent = message.target
+    blocked = !message.open || !!message.status
     if (message.open) {
-      statusEl.textContent = hasFrame ? (T.live || '') : (T.waiting || '')
-      if (hasFrame) img.className = ''
-      else showPlaceholder(T.waiting)
+      statusEl.textContent = message.status || (hasFrame ? (T.live || '') : (T.waiting || ''))
+      if (hasFrame) img.className = blocked ? 'dim' : ''
+      else showPlaceholder(message.status || T.waiting)
     } else {
       statusEl.textContent = T.closed || ''
       if (hasFrame) img.className = 'dim'
@@ -728,10 +799,23 @@ window.__ModuleLoader__.load({
     if (event.source !== window.opener) return
     var message = event.data
     if (!message || typeof message !== 'object') return
+    if (typeof message.serial === 'number') {
+      if (message.serial < serial) return
+      if (message.serial !== serial) {
+        serial = message.serial
+        hasFrame = false
+        img.hidden = true
+        img.removeAttribute('src')
+        if (dragTimer !== null) clearTimeout(dragTimer)
+        if (wheelTimer !== null) clearTimeout(wheelTimer)
+        dragTimer = drag = wheelTimer = wheel = null
+      }
+    }
     lastMessageAt = Date.now()
     if (message.type === 'frame') applyFrame(message)
     else if (message.type === 'heartbeat') applyHeartbeat(message)
     else if (message.type === 'disconnected') {
+      blocked = true
       statusEl.textContent = T.disconnected || ''
       if (hasFrame) img.className = 'dim'
       else showPlaceholder(T.disconnected)
@@ -739,6 +823,7 @@ window.__ModuleLoader__.load({
   })
   setInterval(function () {
     if (Date.now() - lastMessageAt > 5000) {
+      blocked = true
       statusEl.textContent = T.disconnected || ''
       if (hasFrame) img.className = 'dim'
       else showPlaceholder(T.disconnected)
@@ -746,7 +831,7 @@ window.__ModuleLoader__.load({
   }, 1000)
   function mapPoint(event, clamp) {
     var rect = img.getBoundingClientRect()
-    if (!hasFrame || rect.width <= 0 || rect.height <= 0) return null
+    if (!hasFrame || blocked || rect.width <= 0 || rect.height <= 0) return null
     var scale = Math.min(rect.width / width, rect.height / height)
     if (!(scale > 0)) return null
     var shownWidth = width * scale
@@ -906,11 +991,22 @@ window.__ModuleLoader__.load({
 
     const CSS = `
       .dsh-bb-root { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font-size: 13px; }
-      .dsh-bb-toolbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+      .dsh-bb-toolbar { display: flex; gap: 6px; align-items: center; padding: 8px; border-bottom: 1px solid var(--dsw-alias-border-l2); }
+      .dsh-bb-more { flex-wrap: wrap; max-height: 45%; overflow: auto; }
+      .dsh-bb-tabs { flex-wrap: wrap; }
+      .dsh-bb-tabs .dsh-bb-select { flex: 1 1 100px; width: auto; }
+      .dsh-bb-health { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px; text-align: center; overflow-wrap: anywhere; }
+      .dsh-bb-health-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+      .dsh-bb-more .dsh-bb-btn { max-width: 100%; text-overflow: ellipsis; overflow: hidden; }
+      .dsh-bb-files { display: flex; flex-wrap: wrap; flex: 1 0 100%; gap: 6px; min-width: 0; }
+      .dsh-bb-files label { display: flex; flex-direction: column; flex: 1 1 146px; min-width: 0; gap: 3px; font-size: 12px; color: var(--dsw-alias-label-secondary); overflow-wrap: anywhere; }
+      .dsh-bb-toggle::after { content: ''; display: inline-block; width: 5px; height: 5px; margin: 0 0 3px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+      .dsh-bb-toggle[aria-expanded=true]::after { transform: rotate(225deg); margin-bottom: 0; }
       .dsh-bb-input { flex: 1 1 150px; min-width: 0; height: 28px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 13px; outline: none; }
       .dsh-bb-input:focus { border-color: var(--dsw-alias-border-selected); }
       .dsh-bb-input::placeholder { color: var(--dsw-alias-label-tertiary); }
-      .dsh-bb-select { flex: 0 1 160px; min-width: 96px; max-width: 180px; height: 28px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 12px; outline: none; }
+      .dsh-bb-select { min-width: 0; width: 100%; height: 28px; box-sizing: border-box; padding: 0 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 12px; }
+      .dsh-bb-select:focus-visible, .dsh-bb-btn:focus-visible { outline: 2px solid var(--dsw-alias-border-selected); outline-offset: 1px; }
       .dsh-bb-btn { height: 28px; padding: 0 10px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 8px; background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); font-size: 13px; cursor: pointer; white-space: nowrap; }
       .dsh-bb-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
       .dsh-bb-btn:disabled { opacity: 0.5; cursor: default; }
@@ -1005,6 +1101,18 @@ window.__ModuleLoader__.load({
       reportPanelRef.current = props.reportPanel
 
       const [target, setTarget] = useState(null)
+      const [tabs, setTabs] = useState([])
+      const [view, setView] = useState({ activeTabId: null, frameEpoch: 0, serial: 0 })
+      const viewRef = useRef(view)
+      const { activeTabId } = view
+      const [health, setHealth] = useState('idle')
+      const [healthError, setHealthError] = useState('')
+      const [noFrame, setNoFrame] = useState(false)
+      const [busy, setBusy] = useState(false)
+      const [confirmTab, setConfirmTab] = useState(null)
+      const [expanded, setExpanded] = useState(() => {
+        try { return localStorage.getItem(TOOLBAR_KEY) === 'true' } catch { return false }
+      })
       const [draft, setDraft] = useState('')
       const [error, setError] = useState('')
       const [files, setFiles] = useState({ items: [], loaded: false, truncated: false })
@@ -1017,6 +1125,7 @@ window.__ModuleLoader__.load({
       const targetRef = useRef(null)
       const frameRef = useRef(null)
       const frameSeqRef = useRef(0)
+      const framePoll = useRef({ fps: DEFAULT_FPS, started: -Infinity, busy: false })
       const addressRef = useRef(null)
       const imgRef = useRef(null)
       const stageRef = useRef(null)
@@ -1035,13 +1144,28 @@ window.__ModuleLoader__.load({
       const closedSeqRef = useRef(0)
       const popupRef = useRef(null)
       const pageLabelRef = useRef('')
+      const popupStatus = useRef('')
+
+      // A URL does not identify a page: a popup and its opener can share it.
+      const resetView = useCallback((activeTabId, frameEpoch) => {
+        const next = { activeTabId, frameEpoch, serial: viewRef.current.serial + 1 }
+        viewRef.current = next
+        setView(next)
+        setConfirmTab(null)
+        if (dragRef.current?.timer != null) clearTimeout(dragRef.current.timer)
+        dragRef.current = null
+        if (wheelTimerRef.current !== null) clearTimeout(wheelTimerRef.current)
+        wheelRef.current = wheelTimerRef.current = null
+        frameRef.current = null
+        frameSeqRef.current = 0
+        setFrame(null)
+        setNoFrame(false)
+      }, [])
 
       const clearLocal = useCallback(() => {
         targetRef.current = null
-        frameRef.current = null
-        frameSeqRef.current = 0
+        resetView(null, 0)
         setTarget(null)
-        setFrame(null)
         setDraft('')
         setError('')
         setLoading(false)
@@ -1049,12 +1173,22 @@ window.__ModuleLoader__.load({
         setCanGoForward(false)
         setCurrentUrl('')
         setPendingTarget(null)
+        setTabs([])
+        setHealth('idle')
+        setHealthError('')
         try { localStorage.removeItem(STORAGE_PREFIX + sessionId) } catch { /* storage unavailable */ }
-      }, [sessionId])
+      }, [sessionId, resetView])
 
-      const applyServerState = useCallback((serverState) => {
-        if (!serverState || !serverState.mode) return
+      const applyServerState = useCallback((serverState, forceReset = false) => {
+        if (!serverState) return
+        if (serverState.maxFps !== undefined) framePoll.current.fps = frameRate(serverState.maxFps)
         closedSeqRef.current = Math.max(closedSeqRef.current, Number(serverState.closedSeq) || 0)
+        if (!serverState.mode) { clearLocal(); return }
+        setTabs(Array.isArray(serverState.tabs) ? serverState.tabs : [])
+        const id = serverState.activeTabId ?? null
+        const epoch = serverState.frameEpoch ?? 0
+        setHealth(serverState.health || 'idle')
+        setHealthError(serverState.lastError || '')
         const next = serverState.mode === 'file'
           ? { mode: 'file', filePath: serverState.filePath, previewToken: serverState.previewToken }
           : { mode: 'url', url: serverState.url }
@@ -1062,11 +1196,7 @@ window.__ModuleLoader__.load({
         const nextKey = targetKey(next)
         targetRef.current = next
         setTarget(next)
-        if (nextKey !== previousKey) {
-          frameRef.current = null
-          frameSeqRef.current = 0
-          setFrame(null)
-        }
+        if (forceReset || nextKey !== previousKey || id !== viewRef.current.activeTabId || epoch !== viewRef.current.frameEpoch) resetView(id, epoch)
         const editingAddress = addressRef.current !== null && document.activeElement === addressRef.current
         if (next.mode === 'url') {
           const shown = typeof serverState.currentUrl === 'string' && serverState.currentUrl.length > 0
@@ -1085,9 +1215,33 @@ window.__ModuleLoader__.load({
         setCurrentUrl(typeof serverState.currentUrl === 'string'
           ? serverState.currentUrl
           : (next.mode === 'url' ? next.url : ''))
-      }, [sessionId])
+      }, [sessionId, clearLocal, resetView])
+
+      const actionRequest = useCallback(async (endpoint, payload) => {
+        if (pendingOpenRef.current) return
+        const seq = ++requestSeqRef.current
+        pendingOpenRef.current += 1
+        setBusy(true)
+        setConfirmTab(null)
+        setError('')
+        try {
+          const result = await requestRef.current(endpoint, payload, abortRef.current?.signal)
+          if (!aliveRef.current || seq !== requestSeqRef.current) return
+          if (!result?.ok || !result.value) {
+            setError(result?.error?.message || tRef.current('error.host'))
+            return
+          }
+          applyServerState(result.value, true)
+        } catch (_error) {
+          if (aliveRef.current && seq === requestSeqRef.current) setError(tRef.current('error.host'))
+        } finally {
+          pendingOpenRef.current -= 1
+          if (aliveRef.current) setBusy(false)
+        }
+      }, [applyServerState])
 
       const openTarget = useCallback(async (next) => {
+        if (pendingOpenRef.current) return
         const seq = ++requestSeqRef.current
         pendingOpenRef.current += 1
         setPendingTarget(next)
@@ -1099,7 +1253,7 @@ window.__ModuleLoader__.load({
             setError((result && result.error && result.error.message) || tRef.current('error.openFailed'))
             return
           }
-          applyServerState(result.value)
+          applyServerState(result.value, true)
         } catch (_error) {
           if (aliveRef.current && seq === requestSeqRef.current) setError(tRef.current('error.host'))
         } finally {
@@ -1108,23 +1262,11 @@ window.__ModuleLoader__.load({
         }
       }, [applyServerState])
 
-      const doHistory = useCallback(async (action) => {
-        setError('')
-        try {
-          const result = await requestRef.current('history', { action }, abortRef.current ? abortRef.current.signal : undefined)
-          if (!aliveRef.current) return
-          if (!result || !result.ok) {
-            setError((result && result.error && result.error.message) || tRef.current('error.openFailed'))
-            return
-          }
-          applyServerState(result.value)
-        } catch (_error) {
-          if (aliveRef.current) setError(tRef.current('error.host'))
-        }
-      }, [applyServerState])
+      const doHistory = useCallback(action => actionRequest('history', { action }), [actionRequest])
       historyRef.current = doHistory
 
       const closePage = useCallback(async () => {
+        if (pendingOpenRef.current) return
         const seq = ++requestSeqRef.current
         pendingOpenRef.current += 1
         setPendingTarget(null)
@@ -1169,7 +1311,13 @@ window.__ModuleLoader__.load({
       const sendInput = useCallback((event) => {
         // Serialize input so a press, its moves and the release can never
         // overtake each other, while wheel/key/text events share the queue.
-        const run = () => requestRef.current('input', { event })
+        const captured = viewRef.current
+        const release = event.type === 'pointerUp'
+        if (!frameRef.current || (!release && (pendingOpenRef.current || popupStatus.current))) return
+        const run = () => {
+          if (captured !== viewRef.current || (!release && (pendingOpenRef.current || popupStatus.current))) return
+          return requestRef.current('input', { event, activeTabId: captured.activeTabId, frameEpoch: captured.frameEpoch })
+        }
         const queued = inputQueueRef.current.then(run, run)
         inputQueueRef.current = queued.then(() => undefined, () => undefined)
         queued.catch(() => { /* input is best-effort; the next frame shows the result */ })
@@ -1183,7 +1331,7 @@ window.__ModuleLoader__.load({
           return
         }
         try {
-          win.postMessage(message, '*')
+          win.postMessage({ ...message, serial: viewRef.current.serial, status: popupStatus.current }, window.location.origin)
         } catch (_error) {
           popupRef.current = null
         }
@@ -1212,7 +1360,7 @@ window.__ModuleLoader__.load({
         return { x, y }
       }, [])
 
-      const targetKeyValue = target ? targetKey(target) : ''
+      const targetKeyValue = target ? view.serial : 0
 
       const flushDragMove = useCallback(() => {
         const drag = dragRef.current
@@ -1343,9 +1491,10 @@ window.__ModuleLoader__.load({
         let timer = null
 
         const initial = async () => {
+          const seq = requestSeqRef.current
           try {
             const result = await requestRef.current('state', {}, signal)
-            if (!aliveRef.current) return
+            if (signal.aborted || seq !== requestSeqRef.current) return
             if (result && result.ok && result.value && result.value.mode) {
               applyServerState(result.value)
             } else if (result && result.ok && result.value) {
@@ -1358,20 +1507,12 @@ window.__ModuleLoader__.load({
               } else if (saved) {
                 clearLocal()
               }
-            } else {
-              let saved = null
-              try { saved = JSON.parse(localStorage.getItem(STORAGE_PREFIX + sessionId) || 'null') } catch { saved = null }
-              if (saved && (saved.mode === 'url' || saved.mode === 'file')) {
-                await openTarget(saved)
-              }
-            }
+            } else setError(tRef.current('error.host'))
           } catch (_error) {
-            if (!aliveRef.current) return
+            if (signal.aborted || seq !== requestSeqRef.current) return
             let saved = null
             try { saved = JSON.parse(localStorage.getItem(STORAGE_PREFIX + sessionId) || 'null') } catch { saved = null }
             if (saved && (saved.mode === 'url' || saved.mode === 'file')) {
-              targetRef.current = saved
-              setTarget(saved)
               setDraft(saved.mode === 'url' ? saved.url : '')
             }
             setError(tRef.current('error.host'))
@@ -1379,11 +1520,12 @@ window.__ModuleLoader__.load({
         }
 
         const tick = async () => {
-          if (!aliveRef.current) return
+          if (signal.aborted) return
+          const seq = requestSeqRef.current
           try {
-            const result = await requestRef.current('state', {}, signal)
-            if (!aliveRef.current) return
-            if (result && result.ok && result.value) {
+            const result = pendingOpenRef.current ? null : await requestRef.current('state', {}, signal)
+            if (signal.aborted) return
+            if (seq === requestSeqRef.current && result?.ok && result.value) {
               const serverState = result.value
               if (pendingOpenRef.current === 0) {
                 if (serverState.mode) {
@@ -1394,8 +1536,9 @@ window.__ModuleLoader__.load({
                     closedSeqRef.current = closedSeq
                     clearLocal()
                   } else if (targetRef.current) {
-                    // The Host lost its page state (for example after a Host reload): re-sync the target this panel still shows.
-                    openTarget(targetRef.current)
+                    // Never replay an open request just because the Host lost state.
+                    clearLocal()
+                    setError(tRef.current('health.disconnected'))
                   } else {
                     setLoading(false)
                     setCanGoBack(false)
@@ -1407,11 +1550,14 @@ window.__ModuleLoader__.load({
           } catch (_error) {
             /* A transient RPC failure keeps the current preview and retries on the next tick. */
           }
-          if (aliveRef.current) timer = setTimeout(tick, POLL_MS)
+          if (!signal.aborted) timer = setTimeout(tick, POLL_MS)
         }
 
-        initial().then(() => { if (aliveRef.current) loadFiles() })
-        timer = setTimeout(tick, POLL_MS)
+        initial().then(() => {
+          if (signal.aborted) return
+          loadFiles()
+          timer = setTimeout(tick, POLL_MS)
+        })
         return () => {
           aliveRef.current = false
           controller.abort()
@@ -1425,41 +1571,61 @@ window.__ModuleLoader__.load({
         let stopped = false
         let timer = null
         const controller = new AbortController()
+        // Keep one clock across target changes. The pop-out shares these same frames.
+        const poll = framePoll.current
+        const remaining = () => Math.ceil(1000 / poll.fps - (performance.now() - poll.started))
         const tick = async () => {
           if (stopped) return
           const popupOpen = popupRef.current !== null && !popupRef.current.closed
           if (popupRef.current !== null && popupRef.current.closed) popupRef.current = null
-          if (visibleRef.current || popupOpen) {
-            try {
-              const result = await requestRef.current('frame', { since: frameSeqRef.current }, controller.signal)
-              if (stopped) return
-              if (result && result.ok && result.value) {
-                const value = result.value
-                if (typeof value.data === 'string' && value.data.length > 0) {
-                  const next = {
-                    seq: Number(value.seq) || 0,
-                    data: value.data,
-                    width: Number(value.width) || 1280,
-                    height: Number(value.height) || 800,
-                  }
-                  frameSeqRef.current = next.seq
-                  frameRef.current = next
-                  setFrame(next)
-                  postPopup({
-                    type: 'frame',
-                    seq: next.seq,
-                    data: next.data,
-                    width: next.width,
-                    height: next.height,
-                    target: pageLabelRef.current,
-                  })
-                }
-              }
-            } catch (_error) {
-              /* The next poll retries; the live page may still be starting. */
-            }
+          if ((!visibleRef.current && !popupOpen) || poll.busy || pendingOpenRef.current) {
+            timer = setTimeout(tick, 250)
+            return
           }
-          if (!stopped) timer = setTimeout(tick, FRAME_POLL_MS)
+          const wait = remaining()
+          if (wait > 0) {
+            timer = setTimeout(tick, wait)
+            return
+          }
+          poll.busy = true
+          poll.started = performance.now()
+          const seq = requestSeqRef.current
+          try {
+            const result = await requestRef.current('frame', {
+              since: frameSeqRef.current,
+              activeTabId: view.activeTabId, frameEpoch: view.frameEpoch,
+            }, controller.signal)
+            if (stopped || view !== viewRef.current) return
+            if (seq === requestSeqRef.current && result?.ok && result.value) {
+              const value = result.value
+              // Only state responses may advance the target. Discard the whole
+              // response if the Host switched between our request and its reply.
+              if ((value.frameEpoch !== undefined && value.frameEpoch !== view.frameEpoch) ||
+                  (value.activeTabId !== undefined && value.activeTabId !== view.activeTabId)) return
+              if (value.maxFps !== undefined) poll.fps = frameRate(value.maxFps)
+              if (typeof value.health === 'string') setHealth(value.health)
+              if (value.lastError !== undefined) setHealthError(value.lastError || '')
+              if (typeof value.data === 'string' && value.data.length > 0) {
+                const next = {
+                  seq: Number(value.seq) || 0,
+                  data: value.data,
+                  mime: value.mime === 'image/png' ? 'image/png' : 'image/jpeg',
+                  width: Number(value.width) || 1280,
+                  height: Number(value.height) || 800,
+                }
+                frameSeqRef.current = next.seq
+                frameRef.current = next
+                setNoFrame(false)
+                setFrame(next)
+                postPopup({ type: 'frame', ...next, target: pageLabelRef.current })
+              }
+            }
+          } catch (_error) {
+            /* The next poll retries; the live page may still be starting. */
+          } finally {
+            poll.busy = false
+            if (!stopped) timer = setTimeout(tick, Math.max(0, remaining()))
+          }
         }
         timer = setTimeout(tick, 80)
         return () => {
@@ -1467,14 +1633,14 @@ window.__ModuleLoader__.load({
           controller.abort()
           if (timer !== null) clearTimeout(timer)
         }
-      }, [sessionId, targetKeyValue, postPopup])
+      }, [sessionId, targetKeyValue, postPopup, view])
 
       // Pop-out live view channel: frames and state go to the viewer tab, and
       // its pointer/wheel/keyboard input comes back through the same RPC.
       useEffect(() => {
         const onMessage = (event) => {
           const win = popupRef.current
-          if (!win || event.source !== win) return
+          if (!win || event.source !== win || event.origin !== window.location.origin) return
           const data = event.data
           if (!data || typeof data !== 'object') return
           if (data.type === 'viewer-ready') {
@@ -1484,6 +1650,7 @@ window.__ModuleLoader__.load({
               postPopup({
                 type: 'frame',
                 seq: current.seq,
+                mime: current.mime,
                 data: current.data,
                 width: current.width,
                 height: current.height,
@@ -1492,7 +1659,7 @@ window.__ModuleLoader__.load({
             }
             return
           }
-          if (data.type === 'input' && data.event && typeof data.event === 'object') {
+          if (data.type === 'input' && data.serial === viewRef.current.serial && data.event && typeof data.event === 'object') {
             const input = data.event
             if (input.type === 'click' || input.type === 'pointerDown' || input.type === 'pointerMove' || input.type === 'pointerUp'
               || input.type === 'wheel' || input.type === 'key' || input.type === 'text') {
@@ -1529,7 +1696,7 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (!popupRef.current) return
         postPopup({ type: 'heartbeat', open: !!targetRef.current, target: pageLabelRef.current })
-      }, [targetKeyValue, postPopup])
+      }, [targetKeyValue, postPopup, health, noFrame, !!frame, loading, busy, pendingTarget])
 
       // Forward wheel events with non-passive listener so the page can scroll instead of the panel.
       useEffect(() => {
@@ -1579,29 +1746,36 @@ window.__ModuleLoader__.load({
       } catch (_error) {
         tabActions = undefined
       }
-      visibleRef.current = tabVisible
+      const [documentVisible, setDocumentVisible] = useState(() => !document.hidden)
+      const visible = tabVisible && documentVisible
+      visibleRef.current = visible
 
       // Report this panel as mounted/open while it is alive, and closed on unmount.
       // The Host treats a missing report after its TTL as not open, so a lost
       // unmount message cannot leave the panel reported open forever.
       useEffect(() => {
-        let stopped = false
-        const report = (open) => {
-          const fn = reportPanelRef.current
-          if (typeof fn !== 'function') return
-          try {
-            const result = fn(open)
-            if (result && typeof result.catch === 'function') result.catch(() => { /* best-effort */ })
-          } catch (_error) { /* best-effort */ }
-        }
-        report(true)
-        const timer = setInterval(() => { if (!stopped) report(true) }, 15000)
+        const report = reportPanelRef.current
+        const onVisibility = () => setDocumentVisible(!document.hidden)
+        document.addEventListener('visibilitychange', onVisibility)
+        const timer = setInterval(() => report?.(true, visibleRef.current), 15000)
         return () => {
-          stopped = true
+          document.removeEventListener('visibilitychange', onVisibility)
           clearInterval(timer)
-          report(false)
+          report?.(false, false)
         }
-      }, [])
+      }, [sessionId])
+      useEffect(() => { reportPanelRef.current?.(true, visible) }, [sessionId, visible])
+
+      // An unchanged page can stay on one frame indefinitely. Only bound the
+      // initial wait, never issue a navigation or input as a recovery attempt.
+      const hasFrame = frame !== null
+      useEffect(() => {
+        if (!targetKeyValue || hasFrame || (!visible && !popupRef.current)) return
+        const timer = setTimeout(() => {
+          if (view === viewRef.current && !frameRef.current) setNoFrame(true)
+        }, 10000)
+        return () => clearTimeout(timer)
+      }, [view, targetKeyValue, hasFrame, visible])
 
       useEffect(() => {
         if (!tabActions || typeof tabActions.bindCommands !== 'function') return undefined
@@ -1614,7 +1788,11 @@ window.__ModuleLoader__.load({
       const pendingFile = pendingTarget && pendingTarget.mode === 'file' ? pendingTarget.filePath : ''
       const shownFileValue = pendingFile || fileValue
       const items = files.items
-      const fileOptions = shownFileValue && !items.includes(shownFileValue) ? [shownFileValue, ...items] : items
+      const fileOptions = React.useMemo(() => {
+        if (!expanded) return null
+        const paths = shownFileValue && !items.includes(shownFileValue) ? [shownFileValue, ...items] : items
+        return paths.map(file => h('option', { key: file, value: file }, file))
+      }, [expanded, items, shownFileValue])
       const placeholder = !files.loaded
         ? t(files.loading ? 'file.loading' : 'file.placeholder')
         : items.length === 0 && !shownFileValue
@@ -1628,6 +1806,14 @@ window.__ModuleLoader__.load({
       const newTabUrl = target
         ? normalizeUrl(currentUrl || (target.mode === 'url' ? target.url : ''))
         : null
+
+      const pending = busy || opening
+      const displayedHealth = noFrame && health !== 'disconnected' ? 'stalled' : health
+      const failure = ['stalled', 'disconnected', 'background-target'].includes(displayedHealth)
+      const healthLabel = failure || displayedHealth === 'recovering' || displayedHealth === 'launching' || displayedHealth === 'navigating'
+        ? t(`health.${displayedHealth}`) : loading || opening ? t('health.navigating') : !frame ? t('health.waiting-frame') : ''
+      popupStatus.current = pending ? t('loading') : healthLabel
+      const multiTabs = Array.isArray(tabs) && tabs.length > 1
 
       const openPopout = () => {
         if (!targetRef.current) return
@@ -1669,6 +1855,7 @@ window.__ModuleLoader__.load({
           postPopup({
             type: 'frame',
             seq: current.seq,
+            mime: current.mime,
             data: current.data,
             width: current.width,
             height: current.height,
@@ -1712,6 +1899,40 @@ window.__ModuleLoader__.load({
         openTarget({ mode: 'file', filePath: value })
       }
 
+      const onPickNewTab = async (event) => {
+        const filePath = event.currentTarget.value
+        if (!filePath) return
+        event.currentTarget.value = ''
+        setError('')
+        // Reserve the tab during the gesture, before waiting for the Host's preview URL.
+        let tab
+        try { tab = window.open('about:blank', '_blank') } catch { /* blocked */ }
+        if (!tab || tab.closed) {
+          setError(t('popup.blocked'))
+          return
+        }
+        const signal = abortRef.current?.signal
+        const closeBlank = () => {
+          try { if (!tab.closed && tab.location.href === 'about:blank') tab.close() } catch { /* already navigated */ }
+        }
+        try {
+          tab.opener = null
+          signal?.addEventListener('abort', closeBlank, { once: true })
+          const result = await requestRef.current('previewFile', { filePath }, signal)
+          if (signal?.aborted || tab.closed || tab.location.href !== 'about:blank') return
+          if (!result?.ok || typeof result.value?.url !== 'string') throw new Error()
+          const url = new URL(result.value.url, window.location.origin)
+          if (url.origin !== window.location.origin || url.username || url.password ||
+              !/^https?:$/.test(url.protocol) || !url.pathname.startsWith('/builtin-browser/preview/')) throw new Error()
+          tab.location.replace(url.href)
+        } catch {
+          closeBlank()
+          if (!signal?.aborted && aliveRef.current) setError(tRef.current('error.openFailed'))
+        } finally {
+          signal?.removeEventListener('abort', closeBlank)
+        }
+      }
+
       const onPageKeyDown = (event) => {
         if (event.isComposing || event.key === 'Process') return
         if (['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock'].includes(event.key)) return
@@ -1740,9 +1961,69 @@ window.__ModuleLoader__.load({
         if (inputRef.current !== null) inputRef.current.value = ''
       }
 
+      const toggleLabel = t(expanded ? 'toolbar.less' : 'toolbar.more')
+      const filePicker = (key, value, onChange) => h('label', null, t(key),
+        h('select', {
+          className: 'dsh-bb-select',
+          'aria-label': t(key),
+          title: t(key),
+          value,
+          onFocus: loadFiles,
+          onMouseDown: loadFiles,
+          onChange,
+        },
+        h('option', { value: '' }, placeholder),
+        fileOptions))
+
       return h('div', { className: 'dsh-bb-root' },
         h('style', null, CSS),
         h('form', { className: 'dsh-bb-toolbar', onSubmit },
+          h('input', {
+            ref: addressRef,
+            className: 'dsh-bb-input',
+            type: 'text',
+            inputMode: 'url',
+            spellCheck: false,
+            autoCapitalize: 'off',
+            autoCorrect: 'off',
+            value: draft,
+            placeholder: t('address.placeholder'),
+            'aria-label': t('address.placeholder'),
+            onChange: (event) => { setDraft(event.currentTarget.value) },
+          }),
+          h('button', { type: 'submit', className: 'dsh-bb-btn' }, t('go')),
+          h('button', {
+            type: 'button',
+            className: 'dsh-bb-btn dsh-bb-toggle',
+            title: toggleLabel,
+            'aria-expanded': expanded,
+            onClick: () => {
+              setExpanded(!expanded)
+              try { localStorage.setItem(TOOLBAR_KEY, String(!expanded)) } catch { /* storage unavailable */ }
+            },
+          }, toggleLabel)),
+        multiTabs && h('div', { className: 'dsh-bb-toolbar dsh-bb-tabs' },
+          h('select', {
+            className: 'dsh-bb-select', value: activeTabId || '', disabled: pending,
+            title: t('tabs.switch'), 'aria-label': t('tabs.switch'),
+            onChange: event => actionRequest('tabs', { action: 'switch', tabId: event.currentTarget.value }),
+          }, !activeTabId && h('option', { value: '', disabled: true }, t('tabs.switch')),
+          tabs.map((tab, i) => h('option', { key: tab.id, value: tab.id },
+            `${t('tabs.label')} ${i + 1}/${tabs.length} · ${tab.title || tab.url || tab.id}`))),
+          confirmTab === view && h('button', { type: 'button', className: 'dsh-bb-btn', onClick: () => setConfirmTab(null) }, t('manager.closeAllCancel')),
+          h('button', {
+            type: 'button', className: 'dsh-bb-btn', title: t('tabs.close'),
+            disabled: pending || !tabs.some(tab => tab.id === activeTabId),
+            onClick: event => {
+              if (event?.detail > 1 || view !== viewRef.current) return
+              if (confirmTab === view) actionRequest('tabs', { action: 'close', tabId: activeTabId })
+              else setConfirmTab(view)
+            },
+          }, confirmTab === view ? `${t('tabs.close')}?` : t('tabs.close'))),
+        expanded && h('div', { className: 'dsh-bb-toolbar dsh-bb-more' },
+          h('div', { className: 'dsh-bb-files' },
+            filePicker('file.select', shownFileValue, onPickFile),
+            filePicker('file.newTab', '', onPickNewTab)),
           h('button', {
             type: 'button',
             className: 'dsh-bb-btn',
@@ -1759,31 +2040,6 @@ window.__ModuleLoader__.load({
             'aria-label': t('forward'),
             onClick: () => { historyRef.current('forward') },
           }, '→'),
-          h('select', {
-            className: 'dsh-bb-select',
-            'aria-label': t('file.select'),
-            title: t('file.select'),
-            value: shownFileValue,
-            onFocus: loadFiles,
-            onMouseDown: loadFiles,
-            onChange: onPickFile,
-          },
-          h('option', { value: '' }, placeholder),
-          fileOptions.map(file => h('option', { key: file, value: file }, file))),
-          h('input', {
-            ref: addressRef,
-            className: 'dsh-bb-input',
-            type: 'text',
-            inputMode: 'url',
-            spellCheck: false,
-            autoCapitalize: 'off',
-            autoCorrect: 'off',
-            value: draft,
-            placeholder: t('address.placeholder'),
-            'aria-label': t('address.placeholder'),
-            onChange: (event) => { setDraft(event.currentTarget.value) },
-          }),
-          h('button', { type: 'submit', className: 'dsh-bb-btn' }, t('go')),
           h('button', {
             type: 'button',
             className: 'dsh-bb-btn',
@@ -1817,7 +2073,12 @@ window.__ModuleLoader__.load({
             onClick: () => { closePage() },
           }, t('close'))),
         error ? h('div', { className: 'dsh-bb-error', role: 'alert' }, error) : null,
-        target ? h('div', { className: 'dsh-bb-hint' }, t('live.hint')) : null,
+        target && failure ? h('div', { className: 'dsh-bb-health', role: 'status' }, healthLabel,
+          h('span', { className: 'dsh-bb-health-actions' },
+            h('button', { type: 'button', className: 'dsh-bb-btn', disabled: pending, onClick: () => actionRequest('tabs', { action: 'recover' }) }, t('health.recover')),
+            h('button', { type: 'button', className: 'dsh-bb-btn', disabled: pending, onClick: () => doHistory('reload') }, t('health.reload'))),
+          healthError ? h('small', null, ` ${healthError}`) : null) : null,
+        target && frame && !healthLabel ? h('div', { className: 'dsh-bb-hint' }, t('live.hint')) : null,
         h('div', { className: 'dsh-bb-content' },
           target
             ? h('div', { ref: stageRef, className: 'dsh-bb-stage', tabIndex: -1 },
@@ -1825,13 +2086,15 @@ window.__ModuleLoader__.load({
                 ? h('img', {
                   ref: imgRef,
                   className: 'dsh-bb-frame',
-                  src: `data:image/jpeg;base64,${frame.data}`,
+                  src: `data:${frame.mime};base64,${frame.data}`,
                   alt: t('frame.title'),
                   draggable: false,
-                  onMouseDown: beginDrag,
+                  onMouseDown: healthLabel || pending ? undefined : beginDrag,
+                  'aria-disabled': !!healthLabel || pending,
+                  style: healthLabel || pending ? { opacity: 0.5, cursor: 'not-allowed' } : undefined,
                   onContextMenu: (event) => { event.preventDefault() },
                 })
-                : h('div', { className: 'dsh-bb-empty' }, t('loading')),
+                : !failure && h('div', { className: 'dsh-bb-empty', role: 'status' }, healthLabel),
               h('textarea', {
                 ref: inputRef,
                 className: 'dsh-bb-inputproxy',
@@ -1843,8 +2106,8 @@ window.__ModuleLoader__.load({
                 onCompositionEnd,
                 onPaste,
               }),
-              (loading || opening) && frame ? h('div', { className: 'dsh-bb-loading' }, t('loading')) : null)
-            : h('div', { className: 'dsh-bb-empty' }, opening ? t('loading') : t('empty'))))
+              healthLabel && frame && !failure ? h('div', { className: 'dsh-bb-loading' }, healthLabel) : null)
+            : h('div', { className: 'dsh-bb-empty' }, opening ? t('health.navigating') : t('empty'))))
     }
 
     function ManagerPage(props) {
@@ -2167,14 +2430,23 @@ window.__ModuleLoader__.load({
             }],
           })
 
+          // Serialize mount, visibility and unmount reports across remounts.
+          const reports = new Map()
+          const reportPanel = (sessionId, open, visible) => {
+            const task = (reports.get(sessionId) || Promise.resolve())
+              .then(() => ctx.connection.rpc.call(CHANNEL, 'panel', { sessionId, open, visible }))
+              .catch(() => {})
+            reports.set(sessionId, task)
+            task.then(() => { if (reports.get(sessionId) === task) reports.delete(sessionId) })
+          }
           const disposeBody = ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
             name: 'sidebar.right.pane.tab',
             key: PACKAGE_NAME,
             locale: NS,
             inject: (sessionId) => ({
               request: (endpoint, payload, signal) => ctx.connection.rpc.call(
-                CHANNEL, endpoint, Object.assign({ panelActive: true }, payload || {}, { sessionId }), signal),
-              reportPanel: (open) => ctx.connection.rpc.call(CHANNEL, 'panel', { sessionId, open }),
+                CHANNEL, endpoint, { ...payload, sessionId }, signal),
+              reportPanel: (open, visible) => reportPanel(sessionId, open, visible),
             }),
           }, BrowserPanel))
 
